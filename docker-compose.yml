@@ -1,0 +1,43 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: aranyan-portfolio-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: aranyan-portfolio-server
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      MONGODB_URI: mongodb://mongo:27017/aranyan_portfolio
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in a root .env file}
+      CLIENT_ORIGIN: http://localhost:5173,http://localhost:4173
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-aranyan098@gmail.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in a root .env file}
+      SERVE_CLIENT: "false"
+    ports:
+      - "4000:4000"
+
+  client:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    container_name: aranyan-portfolio-client
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "5173:80"
+
+volumes:
+  mongo-data:

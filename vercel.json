@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "framework": null,
+  "functions": {
+    "api/**/*.mjs": {
+      "maxDuration": 30
+    }
+  },
+  "installCommand": "npm ci --include=dev",
+  "outputDirectory": "client/dist",
+  "rewrites": [
+    {
+      "destination": "/index.html",
+      "source": "/((?!api/).*)"
+    }
+  ]
+}

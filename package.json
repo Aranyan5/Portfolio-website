@@ -1,0 +1,27 @@
+{
+  "description": "Premium full-stack developer portfolio for Aranyan T. with private admin CMS",
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "aranyan-portfolio-fullstack",
+  "private": true,
+  "scripts": {
+    "build": "npm run build -w server && npm run build -w client",
+    "dev": "concurrently -n server,client -c violet,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "dev:client": "npm run dev -w client",
+    "dev:server": "npm run dev -w server",
+    "seed": "npm run seed -w server",
+    "start": "npm run start -w server",
+    "test": "npm run test -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
+    "test:integration": "npm run test:integration -w server"
+  },
+  "version": "1.0.0",
+  "workspaces": [
+    "client",
+    "server"
+  ]
+}

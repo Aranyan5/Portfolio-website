@@ -1,0 +1,26 @@
+# Render Blueprint: single public service — the API server also serves the
+# built client, so the portfolio, contact API, and /control-center admin
+# portal all live on one URL. Database: MongoDB Atlas (set MONGODB_URI).
+services:
+  - type: web
+    name: aranyan-portfolio
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start -w server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_CLIENT
+        value: "true"
+      - key: MONGODB_URI
+        sync: false # MongoDB Atlas connection string
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_ORIGIN
+        sync: false # your Render URL, e.g. https://aranyan-portfolio.onrender.com
+      - key: ADMIN_EMAIL
+        value: aranyan098@gmail.com
+      - key: ADMIN_PASSWORD
+        sync: false # used only when running the seed script
