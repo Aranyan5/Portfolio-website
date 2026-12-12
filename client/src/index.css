@@ -1,23 +1,24 @@
 @import "tailwindcss";
 
-/* V3 premium immersive — midnight, electric violet + cyan, glassmorphism.
+/* Vibrant coastal dusk — deep ink-teal, luminous teal/periwinkle/sand, glass.
    Tokens are driven by the admin Visual Studio via CSS variables. */
 :root {
-  --bg: #090B10;
-  --bg-2: #111622;
-  --accent: #8B5CF6;
-  --accent-2: #22D3EE;
-  --text: #F1F5F9;
-  --muted: #94A3B8;
-  --card: #191F2D;
-  --border: rgba(139, 92, 246, 0.2);
+  --bg: #081114;
+  --bg-2: #0C1A1E;
+  --accent: #2DD4BF;
+  --accent-2: #8B9DFF;
+  --accent-3: #EFC27F;
+  --text: #F2F0E9;
+  --muted: #B7C4C0;
+  --card: #122227;
+  --border: rgba(45, 212, 191, 0.32);
   --radius: 18px;
   --section-spacing: 112px;
   --container: 1200px;
-  --sand: #A78BFA;
+  --sand: #EFC27F;
   --glass-opacity: 0.55;
   --blur: 14px;
-  --glow: 0.5;
+  --glow: 0.75;
   --transition-speed: 350ms;
   --gradient-angle: 92deg;
 }
@@ -38,9 +39,12 @@ body {
 
 .font-heading { font-family: var(--heading-font, Inter, system-ui, sans-serif); letter-spacing: -0.02em; }
 .grad-text {
-  background: linear-gradient(var(--gradient-angle), var(--gradient-from, var(--accent)), var(--gradient-to, var(--accent-2)));
+  background: linear-gradient(var(--gradient-angle), var(--gradient-from, var(--accent)), var(--accent-3, var(--sand)), var(--gradient-to, var(--accent-2)), var(--gradient-from, var(--accent)));
+  background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: grad-pan 7s ease-in-out infinite alternate;
 }
+@keyframes grad-pan { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
 .glass {
   background: color-mix(in srgb, var(--card) calc(var(--glass-opacity) * 100%), transparent);
   border: 1px solid var(--border);
@@ -78,7 +82,7 @@ body {
 }
 .btn-primary {
   background: linear-gradient(var(--gradient-angle), var(--gradient-from, var(--accent)), var(--gradient-to, var(--accent-2)));
-  color: #fff; font-weight: 600; border-radius: calc(var(--radius) * 0.66);
+  color: #06231F; font-weight: 700; border-radius: calc(var(--radius) * 0.66);
   transition: filter var(--transition-speed) ease, box-shadow var(--transition-speed) ease, transform var(--transition-speed) ease;
   box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--accent) calc(var(--glow) * 90%), transparent);
 }
@@ -153,10 +157,10 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .ambient-mesh {
   position: absolute; inset: -20%;
   background:
-    radial-gradient(38% 32% at 18% 22%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%),
-    radial-gradient(34% 30% at 82% 16%, color-mix(in srgb, var(--accent-2) 20%, transparent), transparent 70%),
-    radial-gradient(42% 36% at 62% 88%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
-    radial-gradient(30% 28% at 8% 84%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 70%);
+    radial-gradient(40% 34% at 18% 22%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 70%),
+    radial-gradient(36% 32% at 82% 16%, color-mix(in srgb, var(--accent-2) 36%, transparent), transparent 70%),
+    radial-gradient(44% 38% at 62% 88%, color-mix(in srgb, var(--accent-3, var(--sand)) 22%, transparent), transparent 72%),
+    radial-gradient(32% 30% at 8% 84%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%);
 }
 .ambient-mesh-animated { animation: mesh-drift 26s ease-in-out infinite alternate; will-change: transform; }
 @keyframes mesh-drift {
@@ -252,3 +256,47 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .projects-grid { display: grid; gap: 1.5rem; grid-template-columns: 1fr; }
 @media (min-width: 768px) { .projects-grid { grid-template-columns: repeat(min(var(--cols, 2), 2), 1fr); } }
 @media (min-width: 1100px) { .projects-grid { grid-template-columns: repeat(var(--cols, 2), 1fr); } }
+
+/* ---- Vibrant scroll choreography ---- */
+.cursor-glow {
+  position: fixed; left: 0; top: 0; z-index: 1; width: 520px; height: 520px;
+  margin: -260px 0 0 -260px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent),
+    color-mix(in srgb, var(--accent-2) 10%, transparent) 42%, transparent 68%);
+  mix-blend-mode: screen; will-change: transform;
+}
+.marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.marquee-track { display: flex; gap: 2.75rem; width: max-content; padding-block: 1rem;
+  animation: marquee-slide 34s linear infinite; will-change: transform; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+.marquee-item { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: .85rem;
+  color: color-mix(in srgb, var(--text) 55%, transparent); white-space: nowrap; }
+.marquee-item:nth-child(3n+1) { color: var(--accent); }
+.marquee-item:nth-child(3n+2) { color: var(--accent-2); }
+.marquee-item:nth-child(3n) { color: var(--accent-3, var(--sand)); }
+@keyframes marquee-slide { to { transform: translateX(-50%); } }
+.section-rule { height: 2px; border-radius: 2px; transform-origin: left;
+  background: linear-gradient(90deg, var(--accent), var(--accent-3, var(--sand)), var(--accent-2), transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 55%, transparent); }
+.project-card { position: relative; }
+.project-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  background: linear-gradient(135deg, var(--accent), transparent 38%, transparent 62%, var(--accent-2));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity var(--transition-speed) ease; pointer-events: none; }
+.project-card:hover::before { opacity: .9; }
+.chip { transition: border-color var(--transition-speed) ease, color var(--transition-speed) ease, transform var(--transition-speed) ease; }
+.chip:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+.skill-bar { height: 3px; border-radius: 3px; overflow: hidden; }
+.skill-bar > span { border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-3, var(--sand)), var(--accent-2));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent); }
+.timeline-node::after { content: ""; position: absolute; inset: -6px; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  animation: node-pulse 2.6s ease-out infinite; }
+@keyframes node-pulse { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .grad-text, .marquee-track, .timeline-node::after { animation: none !important; }
+  .cursor-glow { display: none; }
+}

@@ -580,7 +580,7 @@ export default function Admin() {
                   <button key={preset.id} type="button" className="project-card p-5 text-left"
                     onClick={() => { setTheme({ ...theme, ...preset.theme }); notify(`Preset "${preset.name}" applied to the draft — save draft, then publish.`); }}>
                     <span className="flex gap-1.5" aria-hidden>
-                      {[preset.theme.bg, preset.theme.accent, preset.theme.accent2, preset.theme.card].map((c, i) => (
+                      {[preset.theme.bg, preset.theme.accent, preset.theme.accent2, preset.theme.accent3 || preset.theme.card].map((c, i) => (
                         <span key={i} className="h-6 w-6 rounded-full border" style={{ background: String(c), borderColor: 'var(--border)' }} />
                       ))}
                     </span>
@@ -648,7 +648,7 @@ export default function Admin() {
             </div>
             <div className="card grid gap-5 p-6 sm:grid-cols-2 xl:grid-cols-4">
               <h2 className="font-heading font-semibold sm:col-span-2 xl:col-span-4">Colours</h2>
-              {([['bg', 'Background'], ['bgSecondary', 'Secondary background'], ['accent', 'Primary accent'], ['accent2', 'Secondary accent'],
+              {([['bg', 'Background'], ['bgSecondary', 'Secondary background'], ['accent', 'Primary accent'], ['accent2', 'Secondary accent'], ['accent3', 'Sand accent'],
                  ['text', 'Text'], ['muted', 'Muted text'], ['card', 'Card background'], ['gradientFrom', 'Gradient from'], ['gradientTo', 'Gradient to']] as const).map(([key, label]) => (
                 <Field key={key} label={`${label} (${theme[key]})`}>
                   <input type="color" className="input" value={String(theme[key]).startsWith('#') ? String(theme[key]) : '#1C262A'} onChange={(e) => setThemeKey(key, e.target.value)} />

@@ -1,7 +1,7 @@
 export interface Theme {
   fontFamily: string; headingFont: string; baseFontSize: number; headingSize: number; fontWeight: number;
   lineHeight: number; letterSpacing: number; bg: string; bgSecondary: string;
-  accent: string; accent2: string; text: string; muted: string; card: string; border: string;
+  accent: string; accent2: string; accent3?: string; text: string; muted: string; card: string; border: string;
   gradientFrom: string; gradientTo: string; sectionSpacing: number; containerWidth: number;
   cardRadius: number; gridColumns: number; animationsEnabled: boolean; animationSpeed: number;
   animationDuration: number; transitionStyle: string; scrollAnimation: string; hoverAnimation: string;

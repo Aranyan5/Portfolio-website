@@ -81,7 +81,7 @@ export const themeSchema = z.object({
   fontWeight: z.number().min(100).max(900).optional(),
   lineHeight: z.number().min(1).max(2.4).optional(),
   letterSpacing: z.number().min(-3).max(6).optional(),
-  bg: color.optional(), bgSecondary: color.optional(), accent: color.optional(), accent2: color.optional(),
+  bg: color.optional(), bgSecondary: color.optional(), accent: color.optional(), accent2: color.optional(), accent3: color.optional(),
   text: color.optional(), muted: color.optional(), card: color.optional(), border: color.optional(),
   gradientFrom: color.optional(), gradientTo: color.optional(),
   gradientAngle: z.number().min(0).max(360).optional(),

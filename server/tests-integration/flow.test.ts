@@ -41,9 +41,9 @@ describe('public site + contact → live inbox', () => {
     const res = await request(app).get('/api/public/site');
     expect(res.status).toBe(200);
     expect(res.body.content.hero.headline).toBe('Aranyan T.');
-    expect(res.body.theme.bg).toBe('#090B10'); // V3 midnight palette
-    expect(res.body.theme.accent).toBe('#8B5CF6');
-    expect(res.body.theme.accent2).toBe('#22D3EE');
+    expect(res.body.theme.bg).toBe('#081114'); // vibrant coastal ink-teal
+    expect(res.body.theme.accent).toBe('#2DD4BF');
+    expect(res.body.theme.accent2).toBe('#8B9DFF');
     expect(res.body.theme.headingFont).toContain('Inter');
     expect(res.body.theme.fontFamily).toContain('Inter');
     expect(res.body.projects).toHaveLength(4);
@@ -101,8 +101,8 @@ describe('draft → publish → restore', () => {
 
   it('Visual Studio theme validates, publishes, section order + version restore work', async () => {
     const site = await agent.get('/api/admin/site');
-    expect(site.body.draftTheme.designVersion).toBe(3);
-    expect(site.body.draftTheme.bg).toBe('#090B10');
+    expect(site.body.draftTheme.designVersion).toBe(4);
+    expect(site.body.draftTheme.bg).toBe('#081114');
 
     const bad = await agent.put('/api/admin/draft/theme').send({ data: { ...site.body.draftTheme, cardRadius: 999 } });
     expect(bad.status).toBe(400);

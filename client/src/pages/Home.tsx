@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useInView, useReducedMotion, useScroll, useSpring } from 'framer-motion';
+import { motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
 import {
   ArrowRight, Award, Briefcase, ChevronDown, Download, ExternalLink, Github, GraduationCap,
   Linkedin, Mail, MapPin, Send, CheckCircle2, AlertCircle,
@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import type { SiteData, Project } from '../lib/types';
 import { apiFetch, assetUrl } from '../lib/api';
-import { AmbientBackground, CharReveal, Container, Magnetic, Reveal, ScrollProgress, SectionHeading, Tilt, scaledDuration, useButtonRipple, useMotionEnabled } from '../components/ui';
+import { AmbientBackground, CharReveal, Container, CursorGlow, Magnetic, Marquee, Reveal, ScrollProgress, SectionHeading, Tilt, scaledDuration, useButtonRipple, useMotionEnabled } from '../components/ui';
 
 const NAV = [
   ['About', '#about'], ['Skills', '#skills'], ['Projects', '#projects'],
@@ -20,7 +20,7 @@ const NAV = [
 
 export function ProjectCard({ project, theme, index }: { project: Project; theme: SiteData['theme']; index: number }) {
   return (
-    <Reveal theme={theme} delay={Math.min(index * 0.06, 0.3)} className="h-full">
+    <Reveal theme={theme} variant="card" delay={Math.min(index * 0.09, 0.36)} className="h-full">
       <Tilt theme={theme} className="h-full">
         <article className="project-card flex flex-col p-7">
           <div className="flex items-start justify-between gap-4">
@@ -63,6 +63,9 @@ function Hero({ site, preview }: { site: SiteData; preview?: boolean }) {
   const { content, theme } = site;
   const reduce = useReducedMotion();
   const animate = theme.animationsEnabled && !reduce && !preview;
+  const { scrollY } = useScroll();
+  const portraitY = useTransform(scrollY, [0, 700], [0, animate ? 56 : 0]);
+  const headlineY = useTransform(scrollY, [0, 700], [0, animate ? -34 : 0]);
   const contents: [string, string][] = [
     ['About', '#about'], ['Skills', '#skills'], ['Projects', '#projects'],
     ['Experience', '#experience'], ['Certificates', '#certifications'], ['Contact', '#contact'],
@@ -79,10 +82,10 @@ function Hero({ site, preview }: { site: SiteData; preview?: boolean }) {
         </motion.div>
         <div className="mt-12 grid gap-14 lg:grid-cols-[1.25fr_0.75fr]">
           <div>
-            <h1 className="font-heading font-bold leading-[0.98] tracking-tight"
-              style={{ fontSize: 'clamp(3.4rem, 9vw, calc(var(--heading-size, 52px) * 2))' }}>
+            <motion.h1 className="font-heading font-bold leading-[0.98] tracking-tight"
+              style={{ y: headlineY, fontSize: 'clamp(3.4rem, 9vw, calc(var(--heading-size, 52px) * 2))' }}>
               <CharReveal text={content.hero.headline} theme={theme} animate={animate} />
-            </h1>
+            </motion.h1>
             <motion.p initial={animate ? { opacity: 0, y: 14 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65, delay: 0.2 }}
               className="grad-text font-heading mt-7 max-w-xl text-2xl font-semibold leading-snug sm:text-[1.7rem]">
               {content.hero.subheadline}
@@ -115,7 +118,8 @@ function Hero({ site, preview }: { site: SiteData; preview?: boolean }) {
               </ul>
             </div>
           </div>
-          <motion.figure initial={animate ? { opacity: 0, y: 16 } : false} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.25 }}
+          <motion.figure initial={animate ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.25 }}
+            style={{ y: portraitY }}
             className="portrait-frame mx-auto w-full max-w-sm self-start lg:mt-4">
             <img src={assetUrl(content.hero.photoUrl)} alt="Portrait of Aranyan T."
               className="aspect-[4/5] w-full object-cover object-top" />
@@ -125,7 +129,10 @@ function Hero({ site, preview }: { site: SiteData; preview?: boolean }) {
             </figcaption>
           </motion.figure>
         </div>
-        <nav aria-label="Contents" className="mt-16 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-14 border-y" style={{ borderColor: 'var(--border)' }}>
+          <Marquee theme={theme} items={[...new Set(site.skills.map((sk) => sk.name))].slice(0, 14)} />
+        </div>
+        <nav aria-label="Contents" className="mt-10 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">
           {contents.map(([label, href], i) => (
             <a key={href} href={href} className="contents-link">
               <span className="font-heading italic" style={{ color: 'var(--accent-2)' }}>{String(i + 1).padStart(2, '0')}</span>
@@ -245,10 +252,18 @@ function Skills({ site }: { site: SiteData }) {
           </Reveal>
         </div>
         <ul className="mt-10 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((s) => (
-            <li key={s._id || s.name} className="contents-link">
-              <span>{s.name}</span>
-              <span className="ml-auto font-heading italic" style={{ color: 'var(--accent-2)' }}>{s.level}%</span>
+          {visible.map((s, i) => (
+            <li key={s._id || s.name} className="border-b py-3" style={{ borderColor: 'color-mix(in srgb, var(--text) 10%, transparent)' }}>
+              <div className="flex items-baseline gap-3">
+                <span>{s.name}</span>
+                <span className="ml-auto font-heading italic" style={{ color: 'var(--accent-2)' }}>{s.level}%</span>
+              </div>
+              <span className="skill-bar" aria-hidden>
+                <motion.span initial={chartMotion ? { width: 0 } : false}
+                  whileInView={{ width: `${s.level}%` }} viewport={{ once: true, margin: '-40px' }}
+                  transition={{ duration: scaledDuration(theme, 0.9), delay: Math.min(i * 0.03, 0.3), ease: [0.22, 1, 0.36, 1] }}
+                  style={chartMotion ? undefined : { width: `${s.level}%` }} />
+              </span>
             </li>
           ))}
         </ul>
@@ -316,7 +331,7 @@ function Experience({ site }: { site: SiteData }) {
             {experience.map((e, i) => (
               <Reveal key={e._id || e.role} theme={theme} delay={i * 0.05}>
                 <article className="relative pl-10 sm:pl-14">
-                  <motion.span className="absolute left-0 top-[9px] h-[11px] w-[11px] rounded-full border-2"
+                  <motion.span className="timeline-node absolute left-0 top-[9px] h-[11px] w-[11px] rounded-full border-2"
                     style={{ background: 'var(--bg)', borderColor: 'var(--accent-2)', boxShadow: '0 0 12px color-mix(in srgb, var(--accent-2) 60%, transparent)' }} aria-hidden
                     initial={animate ? { scale: 0 } : false} whileInView={{ scale: 1 }} viewport={{ once: true, margin: '-60px' }}
                     transition={{ duration: scaledDuration(theme, 0.45), delay: 0.1, ease: 'backOut' }} />
@@ -489,6 +504,7 @@ export default function Home({ site }: { site: SiteData }) {
   return (
     <div className="relative min-h-screen">
       <AmbientBackground theme={site.theme} />
+      <CursorGlow theme={site.theme} />
       <ScrollProgress theme={site.theme} />
       <a href="#about" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-white">
         Skip to content

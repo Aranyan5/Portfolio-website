@@ -5,12 +5,16 @@ SRM Institute of Science and Technology, Tiruchirappalli) with a **private admin
 `/control-center`, a **live contact inbox**, and a **visual editor with draft → publish** —
 no source-code edits or redeploys needed to change content, colours, typography, layout or animation.
 
-- **Design (V3):** premium immersive dark — midnight `#090B10/#111622/#191F2D`,
-  electric violet `#8B5CF6` + cyan `#22D3EE`, glassmorphism cards (18px radius,
-  350ms transitions), Inter typography, ambient gradient mesh + particles.
+- **Design (vibrant coastal dusk):** deep ink-teal `#081114/#0C1A1E/#122227`,
+  luminous teal `#2DD4BF` + periwinkle `#8B9DFF` + sand `#EFC27F`, glassmorphism
+  cards (18px radius, 350ms transitions), Inter typography, ambient gradient
+  mesh + particles. Untouched V3 defaults auto-upgrade; admin-chosen colours
+  are preserved. Neon violet/cyan remains available as an admin preset.
   Every colour, font, size and text is editable only from the password-protected
   admin portal — there are no public edit controls.
-- **Animations:** character hero reveal, scroll-spy nav indicator, directional
+- **Animations:** parallax layers, cursor glow, kinetic skill marquee, clip/blur
+  section reveals, animated gradient headings/borders, character hero reveal,
+  scroll-spy nav indicator, directional
   page transitions, 3D tilt project cards, animated skill charts, scroll-drawn
   experience timeline, magnetic + ripple buttons, glowing contact border,
   custom loading screen. All gated by admin animation settings and

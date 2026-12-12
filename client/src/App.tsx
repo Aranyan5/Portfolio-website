@@ -15,10 +15,10 @@ function Loading() {
       style={{ background: 'radial-gradient(60% 50% at 50% 38%, rgba(139,92,246,.18), transparent 70%), radial-gradient(50% 40% at 72% 72%, rgba(34,211,238,.12), transparent 70%), #090B10' }}>
       <div className="text-center">
         <p className="loader-logo font-heading text-6xl font-extrabold tracking-tight" style={{ color: '#F1F5F9' }}>
-          A<span style={{ background: 'linear-gradient(92deg,#8B5CF6,#22D3EE)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>T.</span>
+          A<span style={{ background: 'linear-gradient(92deg,#2DD4BF,#8B9DFF)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>T.</span>
         </p>
         <div className="mx-auto mt-7 h-[3px] w-44 overflow-hidden rounded-full" style={{ background: 'rgba(241,245,249,.12)' }} aria-hidden>
-          <div className="loader-bar h-full w-1/3 rounded-full" style={{ background: 'linear-gradient(90deg,#8B5CF6,#22D3EE)' }} />
+          <div className="loader-bar h-full w-1/3 rounded-full" style={{ background: 'linear-gradient(90deg,#2DD4BF,#8B9DFF)' }} />
         </div>
         <p className="mt-5 text-sm" style={{ color: '#94A3B8' }}>Loading portfolio…</p>
       </div>

@@ -2,16 +2,16 @@
 // if the API is unreachable (e.g. static preview). Live data from the API
 // always takes precedence; the contact form requires the API.
 export const fallbackTheme = {
-  // V3 premium immersive: midnight, electric violet + cyan, Inter, 18px radius.
-  designVersion: 3,
+  // Vibrant coastal dusk: deep ink-teal, luminous teal/periwinkle/sand.
+  designVersion: 4,
   fontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
   headingFont: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
   baseFontSize: 16, headingSize: 52, fontWeight: 400, lineHeight: 1.65, letterSpacing: -0.2,
-  bg: '#090B10', bgSecondary: '#111622', accent: '#8B5CF6', accent2: '#22D3EE',
-  text: '#F1F5F9', muted: '#94A3B8', card: '#191F2D', border: 'rgba(139,92,246,0.2)',
-  gradientFrom: '#8B5CF6', gradientTo: '#22D3EE', gradientAngle: 92,
+  bg: '#081114', bgSecondary: '#0C1A1E', accent: '#2DD4BF', accent2: '#8B9DFF', accent3: '#EFC27F',
+  text: '#F2F0E9', muted: '#B7C4C0', card: '#122227', border: 'rgba(45,212,191,0.32)',
+  gradientFrom: '#2DD4BF', gradientTo: '#8B9DFF', gradientAngle: 92,
   sectionSpacing: 112, containerWidth: 1200, cardRadius: 18, gridColumns: 2,
-  glassOpacity: 0.55, blurIntensity: 14, glowIntensity: 0.5, particleDensity: 1, transitionSpeed: 350,
+  glassOpacity: 0.55, blurIntensity: 14, glowIntensity: 0.75, particleDensity: 1.2, transitionSpeed: 350,
   animationsEnabled: true, animationSpeed: 1, animationDuration: 0.6,
   animationPreset: 'cinematic', transitionStyle: 'ease-out', scrollAnimation: 'fade-up', hoverAnimation: 'lift',
   particlesEnabled: true, meshEnabled: true, tiltEnabled: true, glowEnabled: true, shapesEnabled: true,

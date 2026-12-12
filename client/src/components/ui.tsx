@@ -1,11 +1,11 @@
-import { motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import type { Theme } from '../lib/types';
 
 export function themeVars(theme: Theme): CSSProperties {
   return {
     '--bg': theme.bg, '--bg-2': theme.bgSecondary, '--accent': theme.accent, '--accent-2': theme.accent2,
-    '--text': theme.text, '--muted': theme.muted, '--card': theme.card, '--border': theme.border,
+    '--accent-3': theme.accent3 || '#EFC27F', '--text': theme.text, '--muted': theme.muted, '--card': theme.card, '--border': theme.border,
     '--gradient-from': theme.gradientFrom, '--gradient-to': theme.gradientTo,
     '--radius': `${theme.cardRadius}px`, '--section-spacing': `${theme.sectionSpacing}px`,
     '--container': `${theme.containerWidth}px`, '--heading-font': theme.headingFont,
@@ -34,22 +34,64 @@ function pointerFine(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 }
 
-export function Reveal({ children, theme, delay = 0, className }: { children: ReactNode; theme: Theme; delay?: number; className?: string }) {
+export function Reveal({ children, theme, delay = 0, className, variant }: {
+  children: ReactNode; theme: Theme; delay?: number; className?: string; variant?: 'card';
+}) {
   const enabled = useMotionEnabled(theme);
   const variants: Record<string, { y?: number; x?: number; scale?: number }> = {
-    'fade-up': { y: 18 }, 'fade': {}, 'slide-left': { x: -20 }, 'zoom': { scale: 0.98 },
+    'fade-up': { y: 26 }, 'fade': {}, 'slide-left': { x: -28 }, 'zoom': { scale: 0.96 },
   };
-  const from = variants[theme.scrollAnimation] || variants['fade-up'];
+  const from = variant === 'card'
+    ? { y: 44, rotateX: 7, scale: 0.975 }
+    : (variants[theme.scrollAnimation] || variants['fade-up']);
   return (
     <motion.div
       className={className}
-      initial={enabled ? { opacity: 0, ...from } : false}
-      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+      style={variant === 'card' ? { transformPerspective: 1100 } : undefined}
+      initial={enabled ? { opacity: 0, filter: 'blur(6px)', clipPath: 'inset(6% 0% 6% 0% round 18px)', ...from } : false}
+      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1, rotateX: 0, filter: 'blur(0px)', clipPath: 'inset(0% 0% 0% 0% round 18px)' }}
       viewport={{ once: true, margin: '-60px' }}
-      transition={{ duration: scaledDuration(theme, theme.animationDuration), delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: scaledDuration(theme, theme.animationDuration * 1.25), delay, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
     </motion.div>
+  );
+}
+
+/** Cursor-following luminous glow; fine pointers + motion-enabled only. */
+export function CursorGlow({ theme }: { theme: Theme }) {
+  const enabled = useMotionEnabled(theme) && (theme.glowEnabled ?? true);
+  const x = useMotionValue(-600); const y = useMotionValue(-600);
+  const sx = useSpring(x, { stiffness: 55, damping: 18, mass: 0.6 });
+  const sy = useSpring(y, { stiffness: 55, damping: 18, mass: 0.6 });
+  useEffect(() => {
+    if (!enabled || !pointerFine()) return;
+    const onMove = (e: globalThis.MouseEvent) => { x.set(e.clientX); y.set(e.clientY); };
+    window.addEventListener('mousemove', onMove, { passive: true });
+    return () => window.removeEventListener('mousemove', onMove);
+  }, [enabled, x, y]);
+  if (!enabled) return null;
+  return <motion.div aria-hidden className="cursor-glow" style={{ x: sx, y: sy }} />;
+}
+
+/** Kinetic marquee of real skill names; static wrap when motion is off. */
+export function Marquee({ items, theme }: { items: string[]; theme: Theme }) {
+  const enabled = useMotionEnabled(theme);
+  if (!items.length) return null;
+  if (!enabled) {
+    return (
+      <div className="flex flex-wrap gap-x-8 gap-y-2 py-4" aria-hidden>
+        {items.map((t) => <span key={t} className="marquee-item">{t}</span>)}
+      </div>
+    );
+  }
+  const row = [...items, ...items];
+  return (
+    <div className="marquee" aria-hidden>
+      <div className="marquee-track">
+        {row.map((t, i) => <span key={`${t}-${i}`} className="marquee-item">{t} ✦</span>)}
+      </div>
+    </div>
   );
 }
 
@@ -160,7 +202,7 @@ export function Tilt({ children, theme, className }: { children: ReactNode; them
   );
 }
 
-const PARTICLE_COLORS = ['139,92,246', '34,211,238', '167,139,250'];
+const PARTICLE_COLORS = ['45,212,191', '139,157,255', '239,194,127'];
 
 /**
  * Fixed ambient backdrop for the public homepage: slowly drifting gradient
@@ -171,6 +213,9 @@ const PARTICLE_COLORS = ['139,92,246', '34,211,238', '167,139,250'];
 export function AmbientBackground({ theme }: { theme: Theme }) {
   const enabled = useMotionEnabled(theme);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { scrollY } = useScroll();
+  const meshY = useTransform(scrollY, [0, 2400], [0, enabled ? 130 : 0]);
+  const shapeY = useTransform(scrollY, [0, 2400], [0, enabled ? -90 : 0]);
 
   useEffect(() => {
     if (!enabled || !(theme.particlesEnabled ?? true)) return;
@@ -195,7 +240,7 @@ export function AmbientBackground({ theme }: { theme: Theme }) {
         vx: (Math.random() - 0.5) * 0.14 * dpr,
         vy: (-0.05 - Math.random() * 0.16) * dpr,
         c: PARTICLE_COLORS[i % PARTICLE_COLORS.length],
-        a: 0.14 + Math.random() * 0.3,
+        a: 0.22 + Math.random() * 0.42,
       }));
     };
     const tick = () => {
@@ -232,14 +277,14 @@ export function AmbientBackground({ theme }: { theme: Theme }) {
 
   return (
     <div aria-hidden className="ambient-bg">
-      {(theme.meshEnabled ?? true) && <div className={`ambient-mesh ${enabled ? 'ambient-mesh-animated' : ''}`} />}
+      {(theme.meshEnabled ?? true) && <motion.div style={{ y: meshY }} className={`ambient-mesh ${enabled ? 'ambient-mesh-animated' : ''}`} />}
       {enabled && (theme.shapesEnabled ?? true) && (
-        <>
+        <motion.div style={{ y: shapeY }} className="absolute inset-0">
           <span className="ambient-shape ambient-shape-ring" />
           <span className="ambient-shape ambient-shape-square" />
           <span className="ambient-shape ambient-shape-diamond" />
           <span className="ambient-shape ambient-shape-plus" />
-        </>
+        </motion.div>
       )}
       {enabled && (theme.particlesEnabled ?? true) && <canvas ref={canvasRef} className="ambient-particles" />}
     </div>
@@ -247,10 +292,15 @@ export function AmbientBackground({ theme }: { theme: Theme }) {
 }
 
 export function SectionHeading({ eyebrow, title, theme }: { eyebrow: string; title: string; theme: Theme }) {
+  const enabled = useMotionEnabled(theme);
   const [number, ...rest] = eyebrow.split('·').map((x) => x.trim());
   return (
     <Reveal theme={theme}>
-      <div className="flex items-baseline gap-5 border-t pt-6" style={{ borderColor: 'var(--border)' }}>
+      <motion.div className="section-rule mb-6" aria-hidden
+        initial={enabled ? { scaleX: 0 } : false}
+        whileInView={{ scaleX: 1 }} viewport={{ once: true, margin: '-60px' }}
+        transition={{ duration: scaledDuration(theme, 0.9), ease: [0.22, 1, 0.36, 1] }} />
+      <div className="flex items-baseline gap-5 pt-1">
         <span className="case-numeral font-heading text-5xl sm:text-6xl" aria-hidden>{number}</span>
         <div>
           <p className="eyebrow">{rest.join(' · ') || eyebrow}</p>
@@ -268,8 +318,8 @@ export function ScrollProgress({ theme }: { theme: Theme }) {
   const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 28, mass: 0.4 });
   if (!enabled) return null;
   return (
-    <motion.div aria-hidden className="fixed inset-x-0 top-0 z-[70] h-[3px] origin-left"
-      style={{ scaleX, background: 'linear-gradient(90deg,var(--gradient-from),var(--gradient-to))' }} />
+    <motion.div aria-hidden className="fixed inset-x-0 top-0 z-[70] h-[4px] origin-left"
+      style={{ scaleX, background: 'linear-gradient(90deg,var(--gradient-from),var(--accent-3),var(--gradient-to))', boxShadow: '0 0 18px color-mix(in srgb, var(--accent) 70%, transparent)' }} />
   );
 }
 
