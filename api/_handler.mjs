@@ -5,13 +5,17 @@
  * TypeScript to server/dist/ (and the client to client/dist/) before Vercel
  * bundles this function, so importing the built output is reliable.
  *
- * Routes: api/[...path].mjs (catch-all) and api/index.mjs both re-export this
- * handler, so every /api/* request reaches the same Express app with its
- * original URL intact (e.g. /api/health, /api/admin/login, /api/contact).
+ * Routes: vercel.json rewrites every /api/* request to the single
+ * api/index.mjs function as /api/index?__path=<rest> (the api/[...path].mjs
+ * catch-all only matched single-segment paths in production, so nested
+ * routes like /api/admin/login 404'd at the CDN). reconstructApiUrl() turns
+ * __path back into the original URL before Express sees it. Bare /api hits
+ * api/index.mjs directly with no __path and is left unchanged.
  * The Mongoose connection is cached across warm invocations (server/src/db.ts).
  */
 import { createApp } from '../server/dist/app.js';
 import { connectToDatabase } from '../server/dist/db.js';
+import { reconstructApiUrl } from './_url.mjs';
 
 let app;
 
@@ -25,6 +29,9 @@ function configProblems() {
 }
 
 export default async function handler(req, res) {
+  req.url = reconstructApiUrl(req.url);
+  req.originalUrl = req.url;
+
   const problems = configProblems();
   if (problems.length > 0) {
     res.statusCode = 500;

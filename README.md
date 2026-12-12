@@ -50,8 +50,9 @@ no source-code edits or redeploys needed to change content, colours, typography,
 portfolio-fullstack/
 ├── api/                     # Vercel serverless entry (Express app as a function)
 │   ├── _handler.mjs         # shared handler: env check + cached Mongo connection
-│   ├── [...path].mjs        # catch-all for /api/*
-│   └── index.mjs            # bare /api
+│   ├── _url.mjs             # rebuilds /api/* URL from the rewrite's __path
+│   ├── [...path].mjs        # fallback entry (see routing note below)
+│   └── index.mjs            # single API function (all /api/* rewrites here)
 ├── vercel.json              # all-in-one Vercel deploy (build, output, SPA rewrite)
 ├── client/                  # React + Vite app
 │   ├── public/              # profile.png, resumes/*.pdf (3 variants)
@@ -206,7 +207,9 @@ MongoDB (max 4 MB each), so they survive serverless deploys.
    - **Root Directory:** `./` (repo root — do **not** set it to `client`)
    - **Framework Preset:** Other (the root `vercel.json` already sets
      install `npm ci --include=dev`, build `npm run build`, output `client/dist`,
-     the `/api/*` function, and the SPA fallback rewrite for `/control-center`,
+     the `/api/(.*)` → `/api/index?__path=$1` rewrite (nested API routes;
+     the `[...path]` catch-all alone only matched single-segment paths),
+     and the SPA fallback rewrite for `/control-center`,
      `/projects/:slug`, etc. — leave Build/Output overrides empty)
 4. **Environment variables** (Vercel → Settings → Environment Variables, Production):
 

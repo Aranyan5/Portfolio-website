@@ -171,3 +171,36 @@ describe('vibrant coastal design config', () => {
     expect(contentSchema.safeParse({ sectionsOrder: ['nope'] }).success).toBe(false);
   });
 });
+
+describe('Vercel API rewrite URL reconstruction (api/_url.mjs)', () => {
+  it('rebuilds nested API paths from __path', async () => {
+    // @ts-expect-error plain .mjs helper shared with the Vercel function
+    const { reconstructApiUrl } = await import('../../api/_url.mjs');
+    expect(reconstructApiUrl('/api/index?__path=admin/login')).toBe('/api/admin/login');
+    expect(reconstructApiUrl('/api/index?__path=admin/me')).toBe('/api/admin/me');
+    expect(reconstructApiUrl('/api/index?__path=public/site')).toBe('/api/public/site');
+    expect(reconstructApiUrl('/api/index?__path=health')).toBe('/api/health');
+    expect(reconstructApiUrl('/api/index?__path=admin/messages/abc123/read')).toBe('/api/admin/messages/abc123/read');
+  });
+  it('preserves other query params and drops __path', async () => {
+    // @ts-expect-error plain .mjs helper shared with the Vercel function
+    const { reconstructApiUrl } = await import('../../api/_url.mjs');
+    expect(reconstructApiUrl('/api/index?__path=public/projects/my-slug&ref=home')).toBe('/api/public/projects/my-slug?ref=home');
+    expect(reconstructApiUrl('/api/index?page=2&__path=admin/messages')).toBe('/api/admin/messages?page=2');
+  });
+  it('leaves bare /api and direct hits unchanged', async () => {
+    // @ts-expect-error plain .mjs helper shared with the Vercel function
+    const { reconstructApiUrl } = await import('../../api/_url.mjs');
+    expect(reconstructApiUrl('/api')).toBe('/api');
+    expect(reconstructApiUrl('/api/health')).toBe('/api/health');
+    expect(reconstructApiUrl('/api/index?__path=')).toBe('/api');
+    expect(reconstructApiUrl(undefined)).toBe('/api');
+  });
+  it('cannot escape the /api prefix via dot segments', async () => {
+    // @ts-expect-error plain .mjs helper shared with the Vercel function
+    const { reconstructApiUrl } = await import('../../api/_url.mjs');
+    expect(reconstructApiUrl('/api/index?__path=../admin/login')).toBe('/api/admin/login');
+    expect(reconstructApiUrl('/api/index?__path=../../etc/passwd')).toBe('/api/etc/passwd');
+    expect(reconstructApiUrl('/api/index?__path=%2e%2e%2fadmin')).toBe('/api/admin');
+  });
+});
