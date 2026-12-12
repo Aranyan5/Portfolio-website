@@ -1,34 +1,6 @@
-export const defaultTheme = {
-  // Coastal dusk editorial theme: low-brightness charcoal-teal, muted
-  // teal, dusty periwinkle and sparing soft sand. Fraunces + Inter.
-  fontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
-  headingFont: "'Fraunces', Georgia, 'Times New Roman', serif",
-  baseFontSize: 17,
-  headingSize: 48,
-  fontWeight: 400,
-  lineHeight: 1.65,
-  letterSpacing: 0,
-  bg: '#0F1416',
-  bgSecondary: '#171F22',
-  accent: '#6FA8A0',
-  accent2: '#8A9BC8',
-  text: '#E8E6DF',
-  muted: '#A8B0AC',
-  card: '#1C262A',
-  border: 'rgba(232,230,223,0.15)',
-  gradientFrom: '#8A9BC8',
-  gradientTo: '#6FA8A0',
-  sectionSpacing: 112,
-  containerWidth: 1200,
-  cardRadius: 4,
-  gridColumns: 2,
-  animationsEnabled: true,
-  animationSpeed: 1,
-  animationDuration: 0.6,
-  transitionStyle: 'ease-out',
-  scrollAnimation: 'fade-up',
-  hoverAnimation: 'lift',
-};
+import { V3_THEME } from './design.js';
+
+export const defaultTheme = { ...V3_THEME };
 
 export const defaultContent = {
   hero: {

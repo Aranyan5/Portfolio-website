@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import type { Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { contactSchema, loginSchema, changePasswordSchema, projectSchema } from '../src/validation';
+import { contactSchema, loginSchema, changePasswordSchema, projectSchema, themeSchema, contentSchema } from '../src/validation';
+import { normalizeTheme, V3_THEME } from '../src/design';
 import { hashPassword, verifyPassword, requireAdmin, signAdminToken, COOKIE_NAME } from '../src/auth';
 import { createApp } from '../src/app';
 
@@ -119,5 +120,39 @@ describe('HTTP surface (no Mongo required)', () => {
   it('unknown API route returns JSON 404', async () => {
     const res = await request(createApp()).get('/api/does-not-exist');
     expect(res.status).toBe(404);
+  });
+});
+
+describe('V3 design config', () => {
+  it('accepts a valid Visual Studio theme', () => {
+    expect(themeSchema.safeParse({ ...V3_THEME }).success).toBe(true);
+  });
+  it('rejects out-of-range / invalid design values', () => {
+    expect(themeSchema.safeParse({ cardRadius: 999 }).success).toBe(false);
+    expect(themeSchema.safeParse({ accent: 'red; background:url(x)' }).success).toBe(false);
+    expect(themeSchema.safeParse({ animationPreset: 'wild' }).success).toBe(false);
+    expect(themeSchema.safeParse({ glassOpacity: 2 }).success).toBe(false);
+  });
+  it('upgrades a pre-V3 theme to the V3 palette, keeping layout choices', () => {
+    const old = { bg: '#0F1416', accent: '#6FA8A0', cardRadius: 4, sectionSpacing: 96, containerWidth: 1100, animationsEnabled: false };
+    const upgraded = normalizeTheme(old);
+    expect(upgraded.designVersion).toBe(3);
+    expect(upgraded.bg).toBe('#090B10');
+    expect(upgraded.accent).toBe('#8B5CF6');
+    expect(upgraded.accent2).toBe('#22D3EE');
+    expect(upgraded.cardRadius).toBe(18);
+    expect(upgraded.sectionSpacing).toBe(96);
+    expect(upgraded.containerWidth).toBe(1100);
+    expect(upgraded.animationsEnabled).toBe(false);
+  });
+  it('keeps a V3 theme intact and fills missing fields', () => {
+    const t = normalizeTheme({ designVersion: 3, bg: '#000000' });
+    expect(t.bg).toBe('#000000');
+    expect(t.glassOpacity).toBe(V3_THEME.glassOpacity);
+  });
+  it('validates section order', () => {
+    expect(contentSchema.safeParse({ sectionsOrder: ['hero', 'projects', 'about'], hiddenSections: ['skills'] }).success).toBe(true);
+    expect(contentSchema.safeParse({ sectionsOrder: ['hero', 'hero'] }).success).toBe(false);
+    expect(contentSchema.safeParse({ sectionsOrder: ['nope'] }).success).toBe(false);
   });
 });

@@ -41,8 +41,10 @@ describe('public site + contact → live inbox', () => {
     const res = await request(app).get('/api/public/site');
     expect(res.status).toBe(200);
     expect(res.body.content.hero.headline).toBe('Aranyan T.');
-    expect(res.body.theme.bg).toBe('#0F1416'); // coastal dusk palette
-    expect(res.body.theme.headingFont).toContain('Fraunces');
+    expect(res.body.theme.bg).toBe('#090B10'); // V3 midnight palette
+    expect(res.body.theme.accent).toBe('#8B5CF6');
+    expect(res.body.theme.accent2).toBe('#22D3EE');
+    expect(res.body.theme.headingFont).toContain('Inter');
     expect(res.body.theme.fontFamily).toContain('Inter');
     expect(res.body.projects).toHaveLength(4);
     expect(res.body.skills.length).toBeGreaterThan(20);
@@ -95,6 +97,41 @@ describe('draft → publish → restore', () => {
     pub = await request(app).get('/api/public/site');
     expect(pub.body.content.hero.headline).toBe('Aranyan T.');
     expect(pub.body.projects).toHaveLength(4);
+  });
+
+  it('Visual Studio theme validates, publishes, section order + version restore work', async () => {
+    const site = await agent.get('/api/admin/site');
+    expect(site.body.draftTheme.designVersion).toBe(3);
+    expect(site.body.draftTheme.bg).toBe('#090B10');
+
+    const bad = await agent.put('/api/admin/draft/theme').send({ data: { ...site.body.draftTheme, cardRadius: 999 } });
+    expect(bad.status).toBe(400);
+
+    const theme = { ...site.body.draftTheme, accent: '#22D3EE', glassOpacity: 0.4, animationPreset: 'subtle' };
+    expect((await agent.put('/api/admin/draft/theme').send({ data: theme })).status).toBe(200);
+
+    const content = structuredClone(site.body.draftContent);
+    content.sectionsOrder = ['hero', 'projects', 'about', 'skills', 'experience', 'certifications', 'contact'];
+    content.hiddenSections = ['certifications'];
+    expect((await agent.put('/api/admin/draft/content').send({ data: content })).status).toBe(200);
+    const badOrder = await agent.put('/api/admin/draft/content').send({ data: { ...content, sectionsOrder: ['hero', 'hero'] } });
+    expect(badOrder.status).toBe(400);
+
+    expect((await agent.post('/api/admin/publish')).status).toBe(200);
+    let pub = await request(app).get('/api/public/site');
+    expect(pub.body.theme.accent).toBe('#22D3EE');
+    expect(pub.body.theme.glassOpacity).toBe(0.4);
+    expect(pub.body.content.sectionsOrder[1]).toBe('projects');
+    expect(pub.body.content.hiddenSections).toContain('certifications');
+
+    const after = await agent.get('/api/admin/site');
+    const version = after.body.versions.find((v: { label: string }) => v.label === 'before-publish');
+    expect(version).toBeTruthy();
+    const restored = await agent.post(`/api/admin/restore-version/${version._id}`);
+    expect(restored.status).toBe(200);
+    pub = await request(app).get('/api/public/site');
+    expect(pub.body.content.sectionsOrder[1]).toBe('about');
+    expect((await agent.post('/api/admin/restore-version/not-an-id')).status).toBe(404);
   });
 
   it('admin CRUD creates and deletes a project', async () => {

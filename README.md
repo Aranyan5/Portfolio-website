@@ -5,15 +5,21 @@ SRM Institute of Science and Technology, Tiruchirappalli) with a **private admin
 `/control-center`, a **live contact inbox**, and a **visual editor with draft → publish** —
 no source-code edits or redeploys needed to change content, colours, typography, layout or animation.
 
-- **Design:** restrained editorial look in a low-brightness “coastal dusk” palette
-  (charcoal-teal background `#0F1416`, surfaces `#171F22`/`#1C262A`, muted teal `#6FA8A0`,
-  dusty periwinkle `#8A9BC8`, sparing soft sand `#CBB59A`, warm off-white text `#E8E6DF`;
-  no neon or glow), set in **Fraunces** (serif display, italics) with **Inter** body text.
-  Numbered sections, fine rules, magazine-style portrait and case-study project rows;
-  subtle scroll animations (progress indicator, staggered reveals, timeline draw) that
-  respect `prefers-reduced-motion` and the admin animation settings. Every colour, font,
-  font size and text on the site is editable only from the password-protected admin
-  portal — there are no public edit controls.
+- **Design (V3):** premium immersive dark — midnight `#090B10/#111622/#191F2D`,
+  electric violet `#8B5CF6` + cyan `#22D3EE`, glassmorphism cards (18px radius,
+  350ms transitions), Inter typography, ambient gradient mesh + particles.
+  Every colour, font, size and text is editable only from the password-protected
+  admin portal — there are no public edit controls.
+- **Animations:** character hero reveal, scroll-spy nav indicator, directional
+  page transitions, 3D tilt project cards, animated skill charts, scroll-drawn
+  experience timeline, magnetic + ripple buttons, glowing contact border,
+  custom loading screen. All gated by admin animation settings and
+  `prefers-reduced-motion`.
+- **Visual Studio admin:** design presets, layers (section reorder/hide),
+  appearance (glass/blur/glow/gradient), typography, animation presets and
+  per-effect toggles, undo/redo, desktop/tablet/mobile live preview,
+  draft/publish, per-version restore. Design config is validated server-side
+  and stored in MongoDB; pre-V3 themes auto-upgrade to the V3 palette.
 - **Public site:** hero with profile photo + 3 résumé downloads, about/education, skills
   (category tabs + Recharts radar & bar charts), filterable/sortable projects with
   `/projects/:slug` detail pages, experience timeline, certifications, contact form.

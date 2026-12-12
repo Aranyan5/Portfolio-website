@@ -2,10 +2,11 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, Github } from 'lucide-react';
 import type { SiteData } from '../lib/types';
 import { assetUrl } from '../lib/api';
-import { Container, Reveal } from '../components/ui';
+import { AmbientBackground, Container, Reveal, useButtonRipple } from '../components/ui';
 import { ProjectCard } from './Home';
 
 export default function ProjectDetail({ site }: { site: SiteData }) {
+  useButtonRipple(site.theme);
   const { slug } = useParams();
   const project = site.projects.find((p) => p.slug === slug);
   if (!project) {
@@ -22,7 +23,8 @@ export default function ProjectDetail({ site }: { site: SiteData }) {
   const related = site.projects.filter((p) => p.slug !== slug).slice(0, 3);
   return (
     <main className="relative min-h-screen overflow-hidden pb-24 pt-28">
-      <Container className="relative">
+      <AmbientBackground theme={site.theme} />
+      <Container className="relative z-10">
         <Link to="/#projects" className="inline-flex items-center gap-2 text-sm font-medium" style={{ color: 'var(--accent-2)' }}>
           <ArrowLeft size={16} /> All projects
         </Link>

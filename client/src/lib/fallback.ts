@@ -2,35 +2,19 @@
 // if the API is unreachable (e.g. static preview). Live data from the API
 // always takes precedence; the contact form requires the API.
 export const fallbackTheme = {
-  // Coastal dusk editorial theme: low-brightness charcoal-teal, muted
-  // teal, dusty periwinkle and sparing soft sand. Fraunces + Inter.
+  // V3 premium immersive: midnight, electric violet + cyan, Inter, 18px radius.
+  designVersion: 3,
   fontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
-  headingFont: "'Fraunces', Georgia, 'Times New Roman', serif",
-  baseFontSize: 17,
-  headingSize: 48,
-  fontWeight: 400,
-  lineHeight: 1.65,
-  letterSpacing: 0,
-  bg: '#0F1416',
-  bgSecondary: '#171F22',
-  accent: '#6FA8A0',
-  accent2: '#8A9BC8',
-  text: '#E8E6DF',
-  muted: '#A8B0AC',
-  card: '#1C262A',
-  border: 'rgba(232,230,223,0.15)',
-  gradientFrom: '#8A9BC8',
-  gradientTo: '#6FA8A0',
-  sectionSpacing: 112,
-  containerWidth: 1200,
-  cardRadius: 4,
-  gridColumns: 2,
-  animationsEnabled: true,
-  animationSpeed: 1,
-  animationDuration: 0.6,
-  transitionStyle: 'ease-out',
-  scrollAnimation: 'fade-up',
-  hoverAnimation: 'lift',
+  headingFont: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  baseFontSize: 16, headingSize: 52, fontWeight: 400, lineHeight: 1.65, letterSpacing: -0.2,
+  bg: '#090B10', bgSecondary: '#111622', accent: '#8B5CF6', accent2: '#22D3EE',
+  text: '#F1F5F9', muted: '#94A3B8', card: '#191F2D', border: 'rgba(139,92,246,0.2)',
+  gradientFrom: '#8B5CF6', gradientTo: '#22D3EE', gradientAngle: 92,
+  sectionSpacing: 112, containerWidth: 1200, cardRadius: 18, gridColumns: 2,
+  glassOpacity: 0.55, blurIntensity: 14, glowIntensity: 0.5, particleDensity: 1, transitionSpeed: 350,
+  animationsEnabled: true, animationSpeed: 1, animationDuration: 0.6,
+  animationPreset: 'cinematic', transitionStyle: 'ease-out', scrollAnimation: 'fade-up', hoverAnimation: 'lift',
+  particlesEnabled: true, meshEnabled: true, tiltEnabled: true, glowEnabled: true, shapesEnabled: true,
 };
 
 export const fallbackContent = {

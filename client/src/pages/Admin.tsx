@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { Link } from 'react-router-dom';
 import {
   ArrowDown, ArrowUp, CheckCircle2, Eye, EyeOff, Inbox, KeyRound, LayoutDashboard, LogOut, Mail, MailOpen,
-  Monitor, Palette, Plus, RotateCcw, Save, Send, Settings, Smartphone, Trash2, Upload, FileText,
+  Monitor, Palette, Plus, Redo2, RotateCcw, Save, Send, Settings, Smartphone, Tablet, Trash2, Undo2, Upload, FileText, Layers, History,
 } from 'lucide-react';
 import type { Certificate, ContactMessage, Content, Experience, Project, Skill, Theme } from '../lib/types';
 import { apiFetch, assetUrl, uploadFile } from '../lib/api';
 import { themeVars } from '../components/ui';
 import { SiteView } from './Home';
+import { ANIMATION_PRESETS, DESIGN_PRESETS } from '../lib/presets';
 
 interface AdminSite {
   draftContent: Content; publishedContent: Content; draftTheme: Theme; publishedTheme: Theme;
@@ -15,23 +16,13 @@ interface AdminSite {
   unread: number; versions: { _id: string; label: string; createdAt: string }[];
 }
 
-// One-click return to the shipped coastal-dusk editorial identity.
-const COASTAL_DUSK_PRESET = {
-  fontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
-  headingFont: "'Fraunces', Georgia, 'Times New Roman', serif",
-  baseFontSize: 17, headingSize: 48, fontWeight: 400, lineHeight: 1.65, letterSpacing: 0,
-  bg: '#0F1416', bgSecondary: '#171F22', accent: '#6FA8A0', accent2: '#8A9BC8',
-  text: '#E8E6DF', muted: '#A8B0AC', card: '#1C262A', border: 'rgba(232,230,223,0.15)',
-  gradientFrom: '#8A9BC8', gradientTo: '#6FA8A0',
-  sectionSpacing: 112, containerWidth: 1200, cardRadius: 4, gridColumns: 2,
-} satisfies Partial<Theme>;
 
 type Tab = 'dashboard' | 'inbox' | 'content' | 'theme' | 'projects' | 'skills' | 'experience' | 'certificates' | 'preview' | 'settings';
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
   { id: 'inbox', label: 'Inbox', icon: <Inbox size={16} /> },
   { id: 'content', label: 'Content', icon: <FileText size={16} /> },
-  { id: 'theme', label: 'Theme & layout', icon: <Palette size={16} /> },
+  { id: 'theme', label: 'Visual Studio', icon: <Palette size={16} /> },
   { id: 'projects', label: 'Projects', icon: <Plus size={16} /> },
   { id: 'skills', label: 'Skills', icon: <Plus size={16} /> },
   { id: 'experience', label: 'Experience', icon: <Plus size={16} /> },
@@ -144,7 +135,8 @@ export default function Admin() {
   const [tab, setTab] = useState<Tab>('dashboard');
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
+  const [previewMode, setPreviewMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [historyTick, setHistoryTick] = useState(0);
   const [confirm, setConfirm] = useState<null | 'publish' | 'restore'>(null);
 
   const notify = (text: string) => setNotice({ kind: 'ok', text });
@@ -180,6 +172,71 @@ export default function Admin() {
     () => Boolean(content && theme && JSON.stringify({ c: content, t: theme }) !== savedSnapshot),
     [content, theme, savedSnapshot],
   );
+
+  /* Undo/redo over draft content+theme snapshots (debounced). */
+  const undoStack = useRef<string[]>([]);
+  const redoStack = useRef<string[]>([]);
+  const lastSnapshot = useRef('');
+  const applyingHistory = useRef(false);
+  useEffect(() => {
+    if (!content || !theme) return;
+    const snap = JSON.stringify({ c: content, t: theme });
+    if (!lastSnapshot.current) { lastSnapshot.current = snap; return; }
+    if (applyingHistory.current) { applyingHistory.current = false; lastSnapshot.current = snap; return; }
+    if (snap === lastSnapshot.current) return;
+    const prev = lastSnapshot.current;
+    const id = setTimeout(() => {
+      undoStack.current = [...undoStack.current.slice(-49), prev];
+      redoStack.current = [];
+      lastSnapshot.current = snap;
+      setHistoryTick((n) => n + 1);
+    }, 700);
+    return () => clearTimeout(id);
+  }, [content, theme]);
+
+  const applySnapshot = (snap: string) => {
+    const parsed = JSON.parse(snap) as { c: Content; t: Theme };
+    applyingHistory.current = true;
+    setContent(structuredClone(parsed.c));
+    setTheme(structuredClone(parsed.t));
+  };
+  const undo = useCallback(() => {
+    const prev = undoStack.current.pop();
+    if (!prev || !content || !theme) return;
+    redoStack.current.push(JSON.stringify({ c: content, t: theme }));
+    applySnapshot(prev);
+    setHistoryTick((n) => n + 1);
+  }, [content, theme]);
+  const redo = useCallback(() => {
+    const next = redoStack.current.pop();
+    if (!next || !content || !theme) return;
+    undoStack.current.push(JSON.stringify({ c: content, t: theme }));
+    applySnapshot(next);
+    setHistoryTick((n) => n + 1);
+  }, [content, theme]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('input, textarea, select, [contenteditable]')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
+  void historyTick;
+
+  const restoreVersion = async (id: string, label: string) => {
+    if (!window.confirm(`Restore version "${label}"? Content, theme and entities revert to that snapshot.`)) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/api/admin/restore-version/${id}`, { method: 'POST' });
+      undoStack.current = []; redoStack.current = []; lastSnapshot.current = '';
+      await loadAll();
+      notify(`Version "${label}" restored and live.`);
+    } catch (err) { fail(err); }
+    setBusy(false);
+  };
 
   const login = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); setBusy(true); setNotice(null);
@@ -291,7 +348,7 @@ export default function Admin() {
             <button key={t.id} onClick={() => setTab(t.id)} aria-current={tab === t.id}
               className="flex shrink-0 items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium transition"
               style={tab === t.id
-                ? { background: 'var(--accent)', color: '#0F1416' }
+                ? { background: 'var(--accent)', color: '#FFFFFF' }
                 : { color: 'var(--muted)' }}>
               {t.icon} {t.label}
               {t.id === 'inbox' && unread > 0 && (
@@ -305,6 +362,10 @@ export default function Admin() {
             <span className="h-2 w-2 rounded-full" style={{ background: dirty ? '#fbbf24' : 'var(--accent-2)' }} aria-hidden />
             {dirty ? 'Unsaved draft changes' : 'Draft saved'}
           </p>
+          <div className="flex gap-2">
+            <button onClick={undo} disabled={undoStack.current.length === 0} className="btn-ghost flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium disabled:opacity-40" aria-label="Undo draft change (Ctrl+Z)"><Undo2 size={15} /> Undo</button>
+            <button onClick={redo} disabled={redoStack.current.length === 0} className="btn-ghost flex flex-1 items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium disabled:opacity-40" aria-label="Redo draft change (Ctrl+Shift+Z)"><Redo2 size={15} /> Redo</button>
+          </div>
           <button onClick={saveDraft} disabled={busy || !dirty} className="btn-ghost flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium disabled:opacity-50"><Save size={15} /> Save draft</button>
           <button onClick={() => setConfirm('publish')} disabled={busy} className="btn-primary flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm disabled:opacity-60"><Send size={15} /> Publish changes</button>
           <button onClick={() => setConfirm('restore')} disabled={busy} className="btn-ghost flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium disabled:opacity-60"><RotateCcw size={15} /> Restore previous</button>
@@ -360,7 +421,13 @@ export default function Admin() {
               {data.versions.length === 0
                 ? <p className="mt-3 text-sm" style={{ color: 'var(--muted)' }}>Nothing published from the CMS yet.</p>
                 : <ul className="mt-3 space-y-2 text-sm" style={{ color: 'var(--muted)' }}>
-                    {data.versions.map((v) => <li key={v._id}>{v.label} — {new Date(v.createdAt).toLocaleString()}</li>)}
+                    {data.versions.map((v) => (
+                      <li key={v._id} className="flex items-center gap-3">
+                        <History size={14} aria-hidden /> {v.label} — {new Date(v.createdAt).toLocaleString()}
+                        <button disabled={busy} onClick={() => restoreVersion(v._id, v.label)}
+                          className="btn-ghost ml-auto px-3 py-1.5 text-[13px] font-medium disabled:opacity-50">Restore</button>
+                      </li>
+                    ))}
                   </ul>}
             </div>
           </section>
@@ -504,12 +571,55 @@ export default function Admin() {
 
         {tab === 'theme' && (
           <section className="space-y-6">
-            <h1 className="font-heading text-3xl font-bold">Visual editor</h1>
-            <p className="-mt-3 text-sm" style={{ color: 'var(--muted)' }}>Everything visual lives here — colours, fonts, sizes, spacing, animation. Changes preview instantly in the Live preview tab; save draft, then publish to make them live. Nothing here is editable from the public site.</p>
-            <button type="button" className="btn-ghost px-4 py-2.5 text-sm font-medium"
-              onClick={() => { setTheme({ ...theme, ...COASTAL_DUSK_PRESET }); notify('Coastal dusk preset applied to the draft — save draft, then publish.'); }}>
-              Apply coastal dusk preset (palette + Fraunces/Inter)
-            </button>
+            <h1 className="font-heading text-3xl font-bold">Visual Studio</h1>
+            <p className="-mt-3 text-sm" style={{ color: 'var(--muted)' }}>Design the whole site here — presets, layers, appearance, typography and animation. Every control writes the validated design config stored in MongoDB; preview instantly, undo/redo freely, save draft, then publish. Nothing here is editable from the public site.</p>
+            <div className="card p-6">
+              <h2 className="font-heading font-semibold">Global design presets</h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {DESIGN_PRESETS.map((preset) => (
+                  <button key={preset.id} type="button" className="project-card p-5 text-left"
+                    onClick={() => { setTheme({ ...theme, ...preset.theme }); notify(`Preset "${preset.name}" applied to the draft — save draft, then publish.`); }}>
+                    <span className="flex gap-1.5" aria-hidden>
+                      {[preset.theme.bg, preset.theme.accent, preset.theme.accent2, preset.theme.card].map((c, i) => (
+                        <span key={i} className="h-6 w-6 rounded-full border" style={{ background: String(c), borderColor: 'var(--border)' }} />
+                      ))}
+                    </span>
+                    <span className="font-heading mt-3 block font-semibold">{preset.name}</span>
+                    <span className="mt-1 block text-[13px]" style={{ color: 'var(--muted)' }}>{preset.blurb}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="card p-6">
+              <h2 className="font-heading flex items-center gap-2 font-semibold"><Layers size={17} style={{ color: 'var(--accent-2)' }} /> Layers — sections</h2>
+              <p className="mt-1 text-sm" style={{ color: 'var(--muted)' }}>Reorder or hide sections; the published order is what visitors see.</p>
+              <ul className="mt-4 space-y-2">
+                {content.sectionsOrder.map((sec, i) => {
+                  const hidden = content.hiddenSections.includes(sec);
+                  const move = (dir: -1 | 1) => {
+                    const order = [...content.sectionsOrder];
+                    const j = i + dir; if (j < 0 || j >= order.length) return;
+                    [order[i], order[j]] = [order[j], order[i]];
+                    setContent({ ...content, sectionsOrder: order });
+                  };
+                  return (
+                    <li key={sec} className="flex items-center gap-3 rounded-xl border px-4 py-3" style={{ borderColor: 'var(--border)', opacity: hidden ? 0.55 : 1 }}>
+                      <span className="font-heading font-semibold" style={{ color: 'var(--accent-2)' }}>{String(i + 1).padStart(2, '0')}</span>
+                      <span className="font-medium capitalize">{sec}</span>
+                      {hidden && <span className="tag">hidden</span>}
+                      <span className="ml-auto flex gap-2">
+                        <button aria-label={`Move ${sec} up`} className="btn-ghost p-2" onClick={() => move(-1)}><ArrowUp size={14} /></button>
+                        <button aria-label={`Move ${sec} down`} className="btn-ghost p-2" onClick={() => move(1)}><ArrowDown size={14} /></button>
+                        <button className="btn-ghost px-3 py-2 text-[13px] font-medium" onClick={() => setContent({
+                          ...content,
+                          hiddenSections: hidden ? content.hiddenSections.filter((x) => x !== sec) : [...content.hiddenSections, sec],
+                        })}>{hidden ? 'Show' : 'Hide'}</button>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
             <div className="card grid gap-5 p-6 sm:grid-cols-2 xl:grid-cols-3">
               <h2 className="font-heading font-semibold sm:col-span-2 xl:col-span-3">Typography</h2>
               <Field label="Font family">
@@ -523,8 +633,8 @@ export default function Admin() {
               </Field>
               <Field label="Heading font">
                 <select className="input" value={theme.headingFont} onChange={(e) => setThemeKey('headingFont', e.target.value)}>
-                  <option value="'Fraunces', Georgia, 'Times New Roman', serif">Fraunces (display, default)</option>
-                  <option value="'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif">Inter</option>
+                  <option value="'Fraunces', Georgia, 'Times New Roman', serif">Fraunces (serif display)</option>
+                  <option value="'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif">Inter (default)</option>
                   <option value="Georgia, 'Times New Roman', serif">Georgia (serif)</option>
                   <option value="'Times New Roman', Times, serif">Times New Roman</option>
                 </select>
@@ -552,6 +662,14 @@ export default function Admin() {
                  ['cardRadius', 'Card radius (px)', 0, 36, 2], ['gridColumns', 'Project grid columns', 1, 4, 1]] as const).map(([key, label, min, max, step]) => (
                 <Field key={key} label={`${label}: ${theme[key]}`}>
                   <input type="range" min={min} max={max} step={step} value={Number(theme[key])} onChange={(e) => setThemeKey(key, Number(e.target.value))} />
+                </Field>
+              ))}
+              <h2 className="font-heading font-semibold sm:col-span-2 xl:col-span-4">Glass, glow & gradient</h2>
+              {([['glassOpacity', 'Glass opacity', 0, 1, 0.05], ['blurIntensity', 'Backdrop blur (px)', 0, 32, 1],
+                 ['glowIntensity', 'Glow intensity', 0, 1, 0.05], ['gradientAngle', 'Gradient angle (°)', 0, 360, 5],
+                 ['transitionSpeed', 'Transition speed (ms)', 0, 900, 25], ['particleDensity', 'Particle density', 0, 2, 0.1]] as const).map(([key, label, min, max, step]) => (
+                <Field key={key} label={`${label}: ${theme[key] ?? '—'}`}>
+                  <input type="range" min={min} max={max} step={step} value={Number(theme[key] ?? min)} onChange={(e) => setThemeKey(key, Number(e.target.value))} />
                 </Field>
               ))}
             </div>
@@ -582,6 +700,27 @@ export default function Admin() {
                   <option value="lift">Gentle lift</option><option value="none">None (subtle)</option>
                 </select>
               </Field>
+              <Field label="Animation preset">
+                <select className="input" value={String(theme.animationPreset || 'cinematic')}
+                  onChange={(e) => { setTheme({ ...theme, ...ANIMATION_PRESETS[e.target.value] }); notify(`Animation preset "${e.target.value}" applied to the draft.`); }}>
+                  <option value="cinematic">Cinematic</option><option value="subtle">Subtle</option>
+                  <option value="playful">Playful</option><option value="minimal">Minimal</option>
+                </select>
+              </Field>
+              <div className="sm:col-span-2 xl:col-span-3">
+                <p className="text-[13px] font-medium" style={{ color: 'var(--muted)' }}>Section effects</p>
+                <div className="mt-2 flex flex-wrap gap-x-6 gap-y-3">
+                  {([['meshEnabled', 'Gradient mesh'], ['particlesEnabled', 'Particles'], ['shapesEnabled', 'Floating shapes'],
+                     ['tiltEnabled', '3D card tilt'], ['glowEnabled', 'Contact glow']] as const).map(([key, label]) => (
+                    <label key={key} className="flex items-center gap-2.5 text-sm font-medium">
+                      <input type="checkbox" checked={Boolean(theme[key] ?? true)} onChange={(e) => setThemeKey(key, e.target.checked)}
+                        className="h-5 w-5" style={{ accentColor: 'var(--accent)' }} />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-3 text-[13px]" style={{ color: 'var(--muted)' }}>Visitors with prefers-reduced-motion always get a still site, whatever these say.</p>
+              </div>
             </div>
           </section>
         )}
@@ -700,6 +839,10 @@ export default function Admin() {
                   className={previewMode === 'desktop' ? 'btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm' : 'btn-ghost inline-flex items-center gap-2 px-4 py-2 text-sm font-medium'}>
                   <Monitor size={15} /> Desktop
                 </button>
+                <button onClick={() => setPreviewMode('tablet')} aria-pressed={previewMode === 'tablet'}
+                  className={previewMode === 'tablet' ? 'btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm' : 'btn-ghost inline-flex items-center gap-2 px-4 py-2 text-sm font-medium'}>
+                  <Tablet size={15} /> Tablet
+                </button>
                 <button onClick={() => setPreviewMode('mobile')} aria-pressed={previewMode === 'mobile'}
                   className={previewMode === 'mobile' ? 'btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm' : 'btn-ghost inline-flex items-center gap-2 px-4 py-2 text-sm font-medium'}>
                   <Smartphone size={15} /> Mobile
@@ -707,7 +850,7 @@ export default function Admin() {
               </div>
             </div>
             <div className="mt-6 overflow-auto rounded-[var(--radius)] border" style={{ borderColor: 'var(--border)', maxHeight: '78vh' }}>
-              <div className="mx-auto transition-all" style={{ width: previewMode === 'mobile' ? 390 : '100%', ...themeVars(theme) }}>
+              <div className="mx-auto transition-all" style={{ width: previewMode === 'mobile' ? 390 : previewMode === 'tablet' ? 768 : '100%', ...themeVars(theme) }}>
                 <SiteView site={previewSite} preview />
               </div>
             </div>

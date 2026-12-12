@@ -5,7 +5,10 @@ export interface Theme {
   gradientFrom: string; gradientTo: string; sectionSpacing: number; containerWidth: number;
   cardRadius: number; gridColumns: number; animationsEnabled: boolean; animationSpeed: number;
   animationDuration: number; transitionStyle: string; scrollAnimation: string; hoverAnimation: string;
-  [key: string]: string | number | boolean;
+  designVersion?: number; gradientAngle?: number; glassOpacity?: number; blurIntensity?: number;
+  glowIntensity?: number; particleDensity?: number; transitionSpeed?: number; animationPreset?: string;
+  particlesEnabled?: boolean; meshEnabled?: boolean; tiltEnabled?: boolean; glowEnabled?: boolean; shapesEnabled?: boolean;
+  [key: string]: string | number | boolean | undefined;
 }
 
 export interface ResumeLink { label: string; url: string }

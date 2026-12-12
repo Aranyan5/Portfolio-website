@@ -14,8 +14,9 @@ import {
 } from './models.js';
 import { defaultContent, defaultTheme } from './seedData.js';
 import {
-  contactSchema, loginSchema, changePasswordSchema, projectSchema, skillSchema, experienceSchema, certificateSchema, draftSchema, zodError,
+  contactSchema, loginSchema, changePasswordSchema, projectSchema, skillSchema, experienceSchema, certificateSchema, draftSchema, themeSchema, contentSchema, zodError,
 } from './validation.js';
+import { normalizeTheme } from './design.js';
 import { COOKIE_NAME, cookieOptions, hashPassword, requireAdmin, signAdminToken, verifyPassword, type AdminRequest } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -72,7 +73,7 @@ export function createApp() {
       Experience.find().sort({ order: 1 }).lean(),
       Certificate.find().sort({ order: 1 }).lean(),
     ]);
-    res.json({ content: content.published, theme: theme.published, projects, skills, experience, certificates });
+    res.json({ content: content.published, theme: normalizeTheme(theme.published), projects, skills, experience, certificates });
   }));
 
   app.get('/api/public/projects/:slug', wrap(async (req, res) => {
@@ -136,13 +137,14 @@ export function createApp() {
     ]);
     res.json({
       draftContent: content.draft, publishedContent: content.published,
-      draftTheme: theme.draft, publishedTheme: theme.published,
+      draftTheme: normalizeTheme(theme.draft), publishedTheme: normalizeTheme(theme.published),
       projects, skills, experience, certificates, unread, versions,
     });
   }));
 
   app.put('/api/admin/draft/content', requireAdmin, wrap(async (req, res) => {
     const { data } = draftSchema.parse(req.body);
+    contentSchema.parse(data);
     const doc = await getSingleton(PortfolioContent, defaultContent);
     doc.draft = data; await doc.save();
     res.json({ ok: true, draftContent: doc.draft });
@@ -150,8 +152,9 @@ export function createApp() {
 
   app.put('/api/admin/draft/theme', requireAdmin, wrap(async (req, res) => {
     const { data } = draftSchema.parse(req.body);
+    const validated = normalizeTheme(themeSchema.parse(data));
     const doc = await getSingleton(ThemeConfig, defaultTheme);
-    doc.draft = data; await doc.save();
+    doc.draft = validated; await doc.save();
     res.json({ ok: true, draftTheme: doc.draft });
   }));
 
@@ -189,6 +192,31 @@ export function createApp() {
     if (snap.experience?.length) await Experience.insertMany(strip(snap.experience));
     if (snap.certificates?.length) await Certificate.insertMany(strip(snap.certificates));
     res.json({ ok: true, restoredFrom: String(previous._id) });
+  }));
+
+  app.post('/api/admin/restore-version/:id', requireAdmin, wrap(async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) { res.status(404).json({ error: 'Version not found' }); return; }
+    const version = await PublishedVersion.findById(req.params.id);
+    if (!version) { res.status(404).json({ error: 'Version not found' }); return; }
+    const snap = version.snapshot as {
+      content: unknown; theme: unknown;
+      projects: Record<string, unknown>[]; skills: Record<string, unknown>[];
+      experience: Record<string, unknown>[]; certificates: Record<string, unknown>[];
+    };
+    const [content, theme] = await Promise.all([
+      getSingleton(PortfolioContent, defaultContent),
+      getSingleton(ThemeConfig, defaultTheme),
+    ]);
+    content.draft = snap.content; content.published = snap.content;
+    theme.draft = normalizeTheme(snap.theme); theme.published = normalizeTheme(snap.theme);
+    await Promise.all([content.save(), theme.save()]);
+    const strip = (rows: Record<string, unknown>[]) => (rows || []).map(({ _id, __v, createdAt, updatedAt, ...rest }) => rest);
+    await Promise.all([Project.deleteMany({}), Skill.deleteMany({}), Experience.deleteMany({}), Certificate.deleteMany({})]);
+    if (snap.projects?.length) await Project.insertMany(strip(snap.projects));
+    if (snap.skills?.length) await Skill.insertMany(strip(snap.skills));
+    if (snap.experience?.length) await Experience.insertMany(strip(snap.experience));
+    if (snap.certificates?.length) await Certificate.insertMany(strip(snap.certificates));
+    res.json({ ok: true, restoredFrom: String(version._id), label: version.label });
   }));
 
   /* ---------- Admin: CRUD ---------- */
