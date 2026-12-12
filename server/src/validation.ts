@@ -15,6 +15,18 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password').max(200),
+  newPassword: z.string().min(10, 'New password must be at least 10 characters').max(200),
+  confirmPassword: z.string().max(200).optional(),
+}).refine((d) => d.confirmPassword === undefined || d.confirmPassword === d.newPassword, {
+  message: 'New password and confirmation do not match',
+  path: ['confirmPassword'],
+}).refine((d) => d.newPassword !== d.currentPassword, {
+  message: 'New password must be different from the current password',
+  path: ['newPassword'],
+});
+
 export const projectSchema = z.object({
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must be kebab-case'),
   title: z.string().trim().min(2).max(200),

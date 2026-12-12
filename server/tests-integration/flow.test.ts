@@ -146,3 +146,56 @@ describe('draft → publish → restore', () => {
     expect(me.status).toBe(401);
   });
 });
+
+describe('change password', () => {
+  it('rejects unauthenticated, wrong-current, short and mismatched attempts', async () => {
+    const unauth = await request(app).post('/api/admin/change-password')
+      .send({ currentPassword: 'test-admin-password', newPassword: 'new-admin-password', confirmPassword: 'new-admin-password' });
+    expect(unauth.status).toBe(401);
+
+    const login = await agent.post('/api/admin/login').send({ email: 'aranyan098@gmail.com', password: 'test-admin-password' });
+    expect(login.status).toBe(200);
+
+    const wrong = await agent.post('/api/admin/change-password')
+      .send({ currentPassword: 'not-the-password', newPassword: 'new-admin-password', confirmPassword: 'new-admin-password' });
+    expect(wrong.status).toBe(401);
+
+    const short = await agent.post('/api/admin/change-password')
+      .send({ currentPassword: 'test-admin-password', newPassword: 'short', confirmPassword: 'short' });
+    expect(short.status).toBe(400);
+
+    const mismatch = await agent.post('/api/admin/change-password')
+      .send({ currentPassword: 'test-admin-password', newPassword: 'new-admin-password', confirmPassword: 'different-password' });
+    expect(mismatch.status).toBe(400);
+  });
+
+  it('changes the password, revokes old tokens, old login fails and new succeeds', async () => {
+    // A second "session" holding a token issued before the change.
+    const other = request.agent(app);
+    const otherLogin = await other.post('/api/admin/login').send({ email: 'aranyan098@gmail.com', password: 'test-admin-password' });
+    expect(otherLogin.status).toBe(200);
+    expect((await other.get('/api/admin/me')).status).toBe(200);
+
+    const changed = await agent.post('/api/admin/change-password')
+      .send({ currentPassword: 'test-admin-password', newPassword: 'new-admin-password', confirmPassword: 'new-admin-password' });
+    expect(changed.status).toBe(200);
+    expect(String(changed.headers['set-cookie'])).toContain('HttpOnly');
+
+    // Current session stays signed in via the reissued cookie…
+    expect((await agent.get('/api/admin/me')).status).toBe(200);
+    // …but the pre-change token from the other session is now rejected.
+    expect((await other.get('/api/admin/me')).status).toBe(401);
+
+    const oldLogin = await request(app).post('/api/admin/login')
+      .send({ email: 'aranyan098@gmail.com', password: 'test-admin-password' });
+    expect(oldLogin.status).toBe(401);
+    const newLogin = await request(app).post('/api/admin/login')
+      .send({ email: 'aranyan098@gmail.com', password: 'new-admin-password' });
+    expect(newLogin.status).toBe(200);
+
+    // Restore the original password for cleanliness.
+    const restored = await agent.post('/api/admin/change-password')
+      .send({ currentPassword: 'new-admin-password', newPassword: 'test-admin-password', confirmPassword: 'test-admin-password' });
+    expect(restored.status).toBe(200);
+  });
+});

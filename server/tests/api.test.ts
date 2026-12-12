@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import type { Response } from 'express';
-import { contactSchema, loginSchema, projectSchema } from '../src/validation';
+import jwt from 'jsonwebtoken';
+import { contactSchema, loginSchema, changePasswordSchema, projectSchema } from '../src/validation';
 import { hashPassword, verifyPassword, requireAdmin, signAdminToken, COOKIE_NAME } from '../src/auth';
 import { createApp } from '../src/app';
 
@@ -35,6 +36,25 @@ describe('login + project validation', () => {
   });
 });
 
+describe('change password validation', () => {
+  it('accepts a valid change payload', () => {
+    expect(changePasswordSchema.safeParse({
+      currentPassword: 'old-password-1', newPassword: 'new-password-2', confirmPassword: 'new-password-2',
+    }).success).toBe(true);
+  });
+  it('rejects a short new password', () => {
+    expect(changePasswordSchema.safeParse({ currentPassword: 'old-password-1', newPassword: 'short' }).success).toBe(false);
+  });
+  it('rejects mismatched confirmation and reusing the current password', () => {
+    expect(changePasswordSchema.safeParse({
+      currentPassword: 'old-password-1', newPassword: 'new-password-2', confirmPassword: 'different-22',
+    }).success).toBe(false);
+    expect(changePasswordSchema.safeParse({
+      currentPassword: 'same-password-1', newPassword: 'same-password-1',
+    }).success).toBe(false);
+  });
+});
+
 describe('password hashing (bcrypt)', () => {
   it('hashes and verifies, rejects wrong password', async () => {
     const hash = await hashPassword('correct horse battery staple');
@@ -51,23 +71,28 @@ describe('requireAdmin middleware', () => {
     res.json = (b: unknown) => { res.body = b; return res; };
     return res;
   };
-  it('rejects requests without a cookie', () => {
+  it('rejects requests without a cookie', async () => {
     const res = mockRes(); let nextCalled = false;
-    requireAdmin({ cookies: {} } as never, res as unknown as Response, () => { nextCalled = true; });
+    await requireAdmin({ cookies: {} } as never, res as unknown as Response, () => { nextCalled = true; });
     expect(res.statusCode).toBe(401); expect(nextCalled).toBe(false);
   });
-  it('rejects a tampered token', () => {
+  it('rejects a tampered token', async () => {
     const res = mockRes(); let nextCalled = false;
-    requireAdmin({ cookies: { [COOKIE_NAME]: 'tampered.token.value' } } as never, res as unknown as Response, () => { nextCalled = true; });
+    await requireAdmin({ cookies: { [COOKIE_NAME]: 'tampered.token.value' } } as never, res as unknown as Response, () => { nextCalled = true; });
     expect(res.statusCode).toBe(401); expect(nextCalled).toBe(false);
   });
-  it('accepts a valid admin token', () => {
+  it('signs tokens with role, subject and token version claims', () => {
+    const token = signAdminToken({ id: '507f1f77bcf86cd799439011', email: 'aranyan098@gmail.com', tokenVersion: 3 });
+    const payload = jwt.decode(token) as jwt.JwtPayload;
+    expect(payload.role).toBe('admin');
+    expect(payload.sub).toBe('507f1f77bcf86cd799439011');
+    expect(payload.tv).toBe(3);
+  });
+  it('rejects a well-signed token whose subject is not a real admin id', async () => {
     const token = signAdminToken({ id: 'admin1', email: 'aranyan098@gmail.com' });
-    const req = { cookies: { [COOKIE_NAME]: token } } as { cookies: Record<string, string>; admin?: { email: string } };
-    let nextCalled = false;
-    requireAdmin(req as never, mockRes() as unknown as Response, () => { nextCalled = true; });
-    expect(nextCalled).toBe(true);
-    expect(req.admin?.email).toBe('aranyan098@gmail.com');
+    const res = mockRes(); let nextCalled = false;
+    await requireAdmin({ cookies: { [COOKIE_NAME]: token } } as never, res as unknown as Response, () => { nextCalled = true; });
+    expect(res.statusCode).toBe(401); expect(nextCalled).toBe(false);
   });
 });
 
@@ -82,6 +107,9 @@ describe('HTTP surface (no Mongo required)', () => {
       const res = await request(app).get(path);
       expect(res.status, path).toBe(401);
     }
+    const change = await request(app).post('/api/admin/change-password')
+      .send({ currentPassword: 'whatever-123', newPassword: 'brand-new-pass-1', confirmPassword: 'brand-new-pass-1' });
+    expect(change.status).toBe(401);
   });
   it('invalid contact payload is rejected with 400 before touching the DB', async () => {
     const res = await request(createApp()).post('/api/contact').send({ name: 'A', email: 'bad', message: 'hi' });

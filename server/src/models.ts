@@ -2,9 +2,16 @@ import mongoose, { Schema, type Model } from 'mongoose';
 
 const timestamps = { timestamps: true };
 
-export interface AdminDoc { email: string; passwordHash: string; createdAt: Date; updatedAt: Date }
+export interface AdminDoc { email: string; passwordHash: string; tokenVersion: number; createdAt: Date; updatedAt: Date }
 const AdminSchema = new Schema<AdminDoc>(
-  { email: { type: String, required: true, unique: true, lowercase: true, trim: true }, passwordHash: { type: String, required: true } },
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true },
+    // Bumped on every password change/reset; JWTs carry the version they were
+    // issued with, so older tokens are rejected (other sessions signed out).
+    // Existing documents without the field are treated as version 0.
+    tokenVersion: { type: Number, default: 0 },
+  },
   timestamps,
 );
 

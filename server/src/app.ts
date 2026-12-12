@@ -14,9 +14,9 @@ import {
 } from './models.js';
 import { defaultContent, defaultTheme } from './seedData.js';
 import {
-  contactSchema, loginSchema, projectSchema, skillSchema, experienceSchema, certificateSchema, draftSchema, zodError,
+  contactSchema, loginSchema, changePasswordSchema, projectSchema, skillSchema, experienceSchema, certificateSchema, draftSchema, zodError,
 } from './validation.js';
-import { COOKIE_NAME, cookieOptions, requireAdmin, signAdminToken, verifyPassword, type AdminRequest } from './auth.js';
+import { COOKIE_NAME, cookieOptions, hashPassword, requireAdmin, signAdminToken, verifyPassword, type AdminRequest } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -94,8 +94,25 @@ export function createApp() {
     // Always run a compare-shaped check to avoid trivial user enumeration timing.
     const ok = admin ? await verifyPassword(password, admin.passwordHash) : false;
     if (!admin || !ok) { res.status(401).json({ error: 'Invalid email or password' }); return; }
-    res.cookie(COOKIE_NAME, signAdminToken({ id: String(admin._id), email: admin.email }), cookieOptions());
+    res.cookie(COOKIE_NAME, signAdminToken({ id: String(admin._id), email: admin.email, tokenVersion: admin.tokenVersion ?? 0 }), cookieOptions());
     res.json({ ok: true, admin: { email: admin.email } });
+  }));
+
+  // Change password: authenticated + rate-limited. Verifies the current
+  // password, stores only a bcrypt hash of the new one, and bumps
+  // tokenVersion so every other session's token is immediately rejected.
+  // This session gets a fresh cookie so it stays signed in.
+  const changePasswordLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many password change attempts. Try again in 15 minutes.' } });
+  app.post('/api/admin/change-password', changePasswordLimiter, requireAdmin, wrap(async (req: AdminRequest, res) => {
+    const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
+    const admin = await Admin.findById(req.admin!.id);
+    const ok = admin ? await verifyPassword(currentPassword, admin.passwordHash) : false;
+    if (!admin || !ok) { res.status(401).json({ error: 'Current password is incorrect' }); return; }
+    admin.passwordHash = await hashPassword(newPassword);
+    admin.tokenVersion = (admin.tokenVersion ?? 0) + 1;
+    await admin.save();
+    res.cookie(COOKIE_NAME, signAdminToken({ id: String(admin._id), email: admin.email, tokenVersion: admin.tokenVersion }), cookieOptions());
+    res.json({ ok: true, message: 'Password changed. Other sessions have been signed out.' });
   }));
 
   app.post('/api/admin/logout', (_req, res) => {

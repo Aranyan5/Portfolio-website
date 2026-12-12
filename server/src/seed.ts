@@ -23,7 +23,8 @@ async function main() {
   await mongoose.connect(uri);
 
   const passwordHash = await hashPassword(password);
-  await Admin.findOneAndUpdate({ email }, { email, passwordHash }, { upsert: true, new: true });
+  // $inc tokenVersion so re-seeding (password reset) signs out old sessions.
+  await Admin.findOneAndUpdate({ email }, { $set: { email, passwordHash }, $inc: { tokenVersion: 1 } }, { upsert: true, new: true });
   console.log(`Admin ready: ${email}`);
 
   const upsertSingleton = async (Model: typeof PortfolioContent, data: unknown, name: string) => {

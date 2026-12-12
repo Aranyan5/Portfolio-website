@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowDown, ArrowUp, CheckCircle2, Eye, Inbox, LayoutDashboard, LogOut, Mail, MailOpen,
-  Monitor, Palette, Plus, RotateCcw, Save, Send, Smartphone, Trash2, Upload, FileText,
+  ArrowDown, ArrowUp, CheckCircle2, Eye, EyeOff, Inbox, KeyRound, LayoutDashboard, LogOut, Mail, MailOpen,
+  Monitor, Palette, Plus, RotateCcw, Save, Send, Settings, Smartphone, Trash2, Upload, FileText,
 } from 'lucide-react';
 import type { Certificate, ContactMessage, Content, Experience, Project, Skill, Theme } from '../lib/types';
 import { apiFetch, assetUrl, uploadFile } from '../lib/api';
@@ -26,7 +26,7 @@ const COASTAL_DUSK_PRESET = {
   sectionSpacing: 112, containerWidth: 1200, cardRadius: 4, gridColumns: 2,
 } satisfies Partial<Theme>;
 
-type Tab = 'dashboard' | 'inbox' | 'content' | 'theme' | 'projects' | 'skills' | 'experience' | 'certificates' | 'preview';
+type Tab = 'dashboard' | 'inbox' | 'content' | 'theme' | 'projects' | 'skills' | 'experience' | 'certificates' | 'preview' | 'settings';
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
   { id: 'inbox', label: 'Inbox', icon: <Inbox size={16} /> },
@@ -37,6 +37,7 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'experience', label: 'Experience', icon: <Plus size={16} /> },
   { id: 'certificates', label: 'Certificates', icon: <Plus size={16} /> },
   { id: 'preview', label: 'Live preview', icon: <Eye size={16} /> },
+  { id: 'settings', label: 'Settings', icon: <Settings size={16} /> },
 ];
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -63,6 +64,71 @@ function UploadButton({ label, accept, onDone, onError }: { label: string; accep
         <Upload size={14} /> {busy ? 'Uploading…' : `${label} (max 4 MB)`}
       </button>
     </>
+  );
+}
+
+function PasswordField({ label, value, onChange, autoComplete }: {
+  label: string; value: string; onChange: (v: string) => void; autoComplete: string;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <Field label={label}>
+      <span className="relative block">
+        <TextInput type={show ? 'text' : 'password'} required autoComplete={autoComplete}
+          value={value} onChange={(e) => onChange(e.target.value)} placeholder="••••••••••••" />
+        <button type="button" onClick={() => setShow(!show)} aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5" style={{ color: 'var(--muted)' }}>
+          {show ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+      </span>
+    </Field>
+  );
+}
+
+function ChangePasswordPanel({ onSuccess, onError }: { onSuccess: (m: string) => void; onError: (m: string) => void }) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [localError, setLocalError] = useState('');
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLocalError('');
+    if (next.length < 10) { setLocalError('New password must be at least 10 characters.'); return; }
+    if (next !== confirm) { setLocalError('New password and confirmation do not match.'); return; }
+    if (next === current) { setLocalError('New password must be different from the current password.'); return; }
+    setBusy(true);
+    try {
+      const r = await apiFetch<{ message?: string }>('/api/admin/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword: current, newPassword: next, confirmPassword: confirm }),
+      });
+      setCurrent(''); setNext(''); setConfirm('');
+      onSuccess(r.message || 'Password changed. Other sessions have been signed out.');
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Password change failed');
+    }
+    setBusy(false);
+  };
+
+  return (
+    <form onSubmit={submit} className="card max-w-xl p-6" aria-label="Change admin password">
+      <h2 className="font-heading flex items-center gap-2 font-semibold"><KeyRound size={17} style={{ color: 'var(--accent)' }} /> Change password</h2>
+      <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>
+        At least 10 characters. Changing it signs out every other session; this one stays signed in.
+        The password is stored only as a secure hash — never in the website code.
+      </p>
+      <div className="mt-5 space-y-4">
+        <PasswordField label="Current password" value={current} onChange={setCurrent} autoComplete="current-password" />
+        <PasswordField label="New password" value={next} onChange={setNext} autoComplete="new-password" />
+        <PasswordField label="Confirm new password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+      </div>
+      {localError && <p role="alert" className="mt-4 text-sm text-red-300">{localError}</p>}
+      <button disabled={busy || !current || !next || !confirm} className="btn-primary mt-6 px-6 py-3 text-sm disabled:opacity-60">
+        {busy ? 'Changing…' : 'Change password'}
+      </button>
+    </form>
   );
 }
 
@@ -612,6 +678,16 @@ export default function Admin() {
               </div>
             )}
           />
+        )}
+
+        {tab === 'settings' && (
+          <section>
+            <h1 className="font-heading text-3xl font-bold">Settings</h1>
+            <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>Signed in as {email}. Account security for the admin portal lives here — it is never editable from the public site.</p>
+            <div className="mt-7">
+              <ChangePasswordPanel onSuccess={notify} onError={(m) => setNotice({ kind: 'error', text: m })} />
+            </div>
+          </section>
         )}
 
         {tab === 'preview' && (
