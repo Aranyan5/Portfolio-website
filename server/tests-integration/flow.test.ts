@@ -236,3 +236,83 @@ describe('change password', () => {
     expect(restored.status).toBe(200);
   });
 });
+
+
+describe('first-run setup + auto-seed (no manual seed)', () => {
+  it('auto-seeds content, creates admin once via setup, then login works', async () => {
+    // Simulate a fresh production database.
+    await Promise.all([
+      Admin.deleteMany({}), PortfolioContent.deleteMany({}), ThemeConfig.deleteMany({}),
+      Project.deleteMany({}), Skill.deleteMany({}), Experience.deleteMany({}), Certificate.deleteMany({}),
+    ]);
+    process.env.ADMIN_EMAIL = 'aranyan098@gmail.com';
+    const fresh = request.agent(app);
+
+    const status = await fresh.get('/api/admin/setup-status');
+    expect(status.status).toBe(200);
+    expect(status.body.needsSetup).toBe(true);
+    expect(status.body.adminEmail).toBe('aranyan098@gmail.com');
+
+    // Public site auto-seeds defaults on an empty DB.
+    const site = await fresh.get('/api/public/site');
+    expect(site.status).toBe(200);
+    expect(site.body.content.hero.headline).toBe('Aranyan T.');
+    expect(site.body.projects).toHaveLength(4);
+    expect(site.body.skills.length).toBeGreaterThan(20);
+    expect(site.body.certificates).toHaveLength(7);
+
+    // Auto-seed must not overwrite existing data.
+    const contentDoc = await PortfolioContent.findOne({ key: 'main' });
+    const published = contentDoc!.published as { hero: { headline: string } };
+    published.hero.headline = 'Edited Headline';
+    contentDoc!.markModified('published');
+    await contentDoc!.save();
+    const siteAgain = await fresh.get('/api/public/site');
+    expect(siteAgain.body.content.hero.headline).toBe('Edited Headline');
+    expect(await Project.countDocuments()).toBe(4);
+
+    // Wrong email, short password and mismatch are rejected; still no admin.
+    const wrongEmail = await fresh.post('/api/admin/setup').send({
+      email: 'someone-else@example.com', password: 'a-long-password', confirmPassword: 'a-long-password',
+    });
+    expect(wrongEmail.status).toBe(403);
+    const short = await fresh.post('/api/admin/setup').send({
+      email: 'aranyan098@gmail.com', password: 'short', confirmPassword: 'short',
+    });
+    expect(short.status).toBe(400);
+    const mismatch = await fresh.post('/api/admin/setup').send({
+      email: 'aranyan098@gmail.com', password: 'a-long-password', confirmPassword: 'different-pass',
+    });
+    expect(mismatch.status).toBe(400);
+    expect(await Admin.countDocuments()).toBe(0);
+
+    // Correct setup creates the admin and signs in via HttpOnly cookie.
+    const setup = await fresh.post('/api/admin/setup').send({
+      email: 'Aranyan098@Gmail.com', password: 'a-long-password', confirmPassword: 'a-long-password',
+    });
+    expect(setup.status).toBe(201);
+    expect(String(setup.headers['set-cookie'])).toContain('HttpOnly');
+    const me = await fresh.get('/api/admin/me');
+    expect(me.body.admin.email).toBe('aranyan098@gmail.com');
+
+    // Setup is one-time only.
+    const statusAfter = await fresh.get('/api/admin/setup-status');
+    expect(statusAfter.body.needsSetup).toBe(false);
+    const second = await request(app).post('/api/admin/setup').send({
+      email: 'aranyan098@gmail.com', password: 'another-password', confirmPassword: 'another-password',
+    });
+    expect(second.status).toBe(409);
+    expect(await Admin.countDocuments()).toBe(1);
+
+    // Login with the created password works; wrong password fails.
+    const badLogin = await request(app).post('/api/admin/login').send({
+      email: 'aranyan098@gmail.com', password: 'wrong-password',
+    });
+    expect(badLogin.status).toBe(401);
+    const goodLogin = await request(app).post('/api/admin/login').send({
+      email: 'aranyan098@gmail.com', password: 'a-long-password',
+    });
+    expect(goodLogin.status).toBe(200);
+    delete process.env.ADMIN_EMAIL;
+  });
+});

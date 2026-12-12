@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import type { Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { contactSchema, loginSchema, changePasswordSchema, projectSchema, themeSchema, contentSchema } from '../src/validation';
+import { contactSchema, loginSchema, setupSchema, changePasswordSchema, projectSchema, themeSchema, contentSchema } from '../src/validation';
 import { normalizeTheme, V3_THEME } from '../src/design';
 import { hashPassword, verifyPassword, requireAdmin, signAdminToken, COOKIE_NAME } from '../src/auth';
 import { createApp } from '../src/app';
@@ -34,6 +34,22 @@ describe('login + project validation', () => {
     expect(projectSchema.safeParse({ slug: 'my-project', title: 'My Project' }).success).toBe(true);
     expect(projectSchema.safeParse({ slug: 'My Project!', title: 'My Project' }).success).toBe(false);
     expect(projectSchema.safeParse({ slug: 'ok', title: 'Ok', liveUrl: 'not-a-url' }).success).toBe(false);
+  });
+});
+
+describe('first-run setup validation', () => {
+  it('accepts a valid setup payload', () => {
+    expect(setupSchema.safeParse({
+      email: 'aranyan098@gmail.com', password: 'a-long-password', confirmPassword: 'a-long-password',
+    }).success).toBe(true);
+  });
+  it('rejects short and mismatched passwords', () => {
+    expect(setupSchema.safeParse({
+      email: 'aranyan098@gmail.com', password: 'short', confirmPassword: 'short',
+    }).success).toBe(false);
+    expect(setupSchema.safeParse({
+      email: 'aranyan098@gmail.com', password: 'a-long-password', confirmPassword: 'different-pass',
+    }).success).toBe(false);
   });
 });
 

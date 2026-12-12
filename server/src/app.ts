@@ -14,9 +14,10 @@ import {
 } from './models.js';
 import { defaultContent, defaultTheme } from './seedData.js';
 import {
-  contactSchema, loginSchema, changePasswordSchema, projectSchema, skillSchema, experienceSchema, certificateSchema, draftSchema, themeSchema, contentSchema, zodError,
+  contactSchema, loginSchema, setupSchema, changePasswordSchema, projectSchema, skillSchema, experienceSchema, certificateSchema, draftSchema, themeSchema, contentSchema, zodError,
 } from './validation.js';
 import { normalizeTheme } from './design.js';
+import { ensureSeeded } from './bootstrap.js';
 import { COOKIE_NAME, cookieOptions, hashPassword, requireAdmin, signAdminToken, verifyPassword, type AdminRequest } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,9 +27,11 @@ type AnyHandler = (req: Request, res: Response, next: NextFunction) => Promise<v
 const wrap = (fn: AsyncHandler): AnyHandler => (req, res, next) => { fn(req, res, next).catch(next); };
 
 async function getSingleton(Model: typeof PortfolioContent, fallback: unknown) {
-  let doc = await Model.findOne({ key: 'main' });
-  if (!doc) doc = await Model.create({ key: 'main', draft: fallback, published: fallback });
-  return doc;
+  return Model.findOneAndUpdate(
+    { key: 'main' },
+    { $setOnInsert: { key: 'main', draft: fallback, published: fallback } },
+    { upsert: true, new: true },
+  );
 }
 
 async function snapshot(label: string) {
@@ -65,6 +68,7 @@ export function createApp() {
 
   /* ---------- Public API ---------- */
   app.get('/api/public/site', wrap(async (_req, res) => {
+    await ensureSeeded();
     const [content, theme, projects, skills, experience, certificates] = await Promise.all([
       getSingleton(PortfolioContent, defaultContent),
       getSingleton(ThemeConfig, defaultTheme),
@@ -89,6 +93,47 @@ export function createApp() {
   }));
 
   /* ---------- Admin auth (no public registration) ---------- */
+  /* ---------- First-run admin setup (no manual seed needed) ---------- */
+  // Setup is available exactly once: only while zero Admin documents exist.
+  // The owner claims it at /control-center by choosing a password; the email
+  // must match ADMIN_EMAIL when that env var is set. Content auto-seeds via
+  // ensureSeeded(), so no seed script is required for a fresh deployment.
+  const setupLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many setup attempts. Try again in 15 minutes.' } });
+  let setupChain: Promise<unknown> = Promise.resolve();
+  const withSetupLock = <T>(fn: () => Promise<T>): Promise<T> => {
+    const run = setupChain.then(fn, fn);
+    setupChain = run.catch(() => undefined);
+    return run;
+  };
+
+  app.get('/api/admin/setup-status', wrap(async (_req, res) => {
+    const needsSetup = (await Admin.countDocuments()) === 0;
+    res.json({ needsSetup, adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase() || null });
+  }));
+
+  app.post('/api/admin/setup', setupLimiter, wrap(async (req, res) => {
+    const { email, password } = setupSchema.parse(req.body);
+    const normalizedEmail = email.trim().toLowerCase();
+    const expectedEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+    if (expectedEmail && normalizedEmail !== expectedEmail) {
+      res.status(403).json({ error: 'Setup is restricted to the configured admin email' });
+      return;
+    }
+    const outcome = await withSetupLock(async () => {
+      if ((await Admin.countDocuments()) > 0) return null;
+      try {
+        return await Admin.create({ email: normalizedEmail, passwordHash: await hashPassword(password) });
+      } catch (err) {
+        if ((err as { code?: number })?.code === 11000) return null; // lost a concurrent-setup race
+        throw err;
+      }
+    });
+    if (!outcome) { res.status(409).json({ error: 'Admin account already exists. Please sign in.' }); return; }
+    await ensureSeeded();
+    res.cookie(COOKIE_NAME, signAdminToken({ id: String(outcome._id), email: outcome.email, tokenVersion: outcome.tokenVersion ?? 0 }), cookieOptions());
+    res.status(201).json({ ok: true, admin: { email: outcome.email } });
+  }));
+
   app.post('/api/admin/login', loginLimiter, wrap(async (req, res) => {
     const { email, password } = loginSchema.parse(req.body);
     const admin = await Admin.findOne({ email: email.toLowerCase() });
@@ -125,6 +170,7 @@ export function createApp() {
 
   /* ---------- Admin: draft / publish / restore ---------- */
   app.get('/api/admin/site', requireAdmin, wrap(async (_req, res) => {
+    await ensureSeeded();
     const [content, theme, projects, skills, experience, certificates, unread, versions] = await Promise.all([
       getSingleton(PortfolioContent, defaultContent),
       getSingleton(ThemeConfig, defaultTheme),

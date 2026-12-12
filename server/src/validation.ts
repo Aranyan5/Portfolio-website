@@ -15,6 +15,15 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+export const setupSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address').max(200),
+  password: z.string().min(10, 'Password must be at least 10 characters').max(200),
+  confirmPassword: z.string().max(200),
+}).refine((d) => d.confirmPassword === d.password, {
+  message: 'Password and confirmation do not match',
+  path: ['confirmPassword'],
+});
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Enter your current password').max(200),
   newPassword: z.string().min(10, 'New password must be at least 10 characters').max(200),

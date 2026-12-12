@@ -123,8 +123,71 @@ function ChangePasswordPanel({ onSuccess, onError }: { onSuccess: (m: string) =>
   );
 }
 
+
+function SetupForm({ adminEmail, onDone, onAlreadyExists }: {
+  adminEmail: string;
+  onDone: (email: string) => void;
+  onAlreadyExists: () => void;
+}) {
+  const [setupEmail, setSetupEmail] = useState(adminEmail);
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const strength = password.length >= 16 ? 'Strong' : password.length >= 12 ? 'Good' : password.length >= 10 ? 'Minimum met — longer is better' : 'At least 10 characters';
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); setError('');
+    if (password.length < 10) { setError('Password must be at least 10 characters.'); return; }
+    if (password !== confirm) { setError('Password and confirmation do not match.'); return; }
+    setBusy(true);
+    try {
+      const r = await apiFetch<{ admin: { email: string } }>('/api/admin/setup', {
+        method: 'POST',
+        body: JSON.stringify({ email: setupEmail, password, confirmPassword: confirm }),
+      });
+      setPassword(''); setConfirm('');
+      onDone(r.admin.email);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Setup failed';
+      if (message.includes('already exists')) onAlreadyExists();
+      else setError(message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <main className="relative grid min-h-screen place-items-center overflow-hidden px-5">
+      <form onSubmit={submit} className="relative w-full max-w-md border p-8 sm:p-10" style={{ borderColor: 'var(--border)', background: 'var(--bg-2)' }} aria-label="Set up your admin portal">
+        <p className="eyebrow">Private · /control-center</p>
+        <h1 className="font-heading mt-3 text-3xl font-bold">Set up your admin portal</h1>
+        <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>
+          First run: create your admin password. This works only once — afterwards this page becomes the normal sign-in.
+          Save the password in your password manager.
+        </p>
+        <div className="mt-7 space-y-4">
+          <Field label="Admin ID (email)">
+            <TextInput type="email" required autoComplete="username" value={setupEmail}
+              onChange={(e) => setSetupEmail(e.target.value)} placeholder="aranyan098@gmail.com" />
+          </Field>
+          <PasswordField label="Create password" value={password} onChange={setPassword} autoComplete="new-password" />
+          <p className="text-xs" style={{ color: 'var(--muted)' }} role="status">{strength}</p>
+          <PasswordField label="Confirm password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+        </div>
+        {error && <p role="alert" className="mt-4 text-sm text-red-300">{error}</p>}
+        <button disabled={busy || !setupEmail || !password || !confirm} className="btn-primary mt-7 w-full px-6 py-3.5 text-sm disabled:opacity-60">
+          {busy ? 'Creating…' : 'Create admin account'}
+        </button>
+        <Link to="/" className="mt-5 block text-center text-sm hover:underline" style={{ color: 'var(--muted)' }}>← Back to portfolio</Link>
+      </form>
+    </main>
+  );
+}
+
 export default function Admin() {
   const [authed, setAuthed] = useState<boolean | null>(null);
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [setupEmail, setSetupEmail] = useState('');
   const [email, setEmail] = useState('');
   const [data, setData] = useState<AdminSite | null>(null);
   const [content, setContent] = useState<Content | null>(null);
@@ -154,7 +217,14 @@ export default function Admin() {
   useEffect(() => {
     apiFetch<{ admin: { email: string } }>('/api/admin/me')
       .then(async (r) => { setEmail(r.admin.email); setAuthed(true); await loadAll(); })
-      .catch(() => setAuthed(false));
+      .catch(async () => {
+        try {
+          const status = await apiFetch<{ needsSetup: boolean; adminEmail: string | null }>('/api/admin/setup-status');
+          setNeedsSetup(status.needsSetup);
+          if (status.adminEmail) setSetupEmail(status.adminEmail);
+        } catch { setNeedsSetup(false); }
+        setAuthed(false);
+      });
   }, [loadAll]);
 
   // Live inbox: poll for new contact submissions.
@@ -308,13 +378,29 @@ export default function Admin() {
 
   if (authed === null) return <div className="grid min-h-screen place-items-center" role="status">Checking session…</div>;
 
+  if (!authed && needsSetup) {
+    return (
+      <SetupForm
+        adminEmail={setupEmail}
+        onDone={async (adminEmail) => {
+          setNeedsSetup(false); setEmail(adminEmail); setAuthed(true);
+          await loadAll(); notify('Admin portal ready — welcome, Aranyan.');
+        }}
+        onAlreadyExists={() => {
+          setNeedsSetup(false);
+          setNotice({ kind: 'error', text: 'Admin account already exists. Please sign in.' });
+        }}
+      />
+    );
+  }
+
   if (!authed) {
     return (
       <main className="relative grid min-h-screen place-items-center overflow-hidden px-5">
         <form onSubmit={login} className="relative w-full max-w-md border p-8 sm:p-10" style={{ borderColor: 'var(--border)', background: 'var(--bg-2)' }} aria-label="Admin login">
           <p className="eyebrow">Private · /control-center</p>
           <h1 className="font-heading mt-3 text-3xl font-bold">Admin login</h1>
-          <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>No public registration. The admin account is created only by the server seed script.</p>
+          <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>No public registration. Sign in with your Admin ID and password.</p>
           <div className="mt-7 space-y-4">
             <Field label="Email"><TextInput name="email" type="email" required autoComplete="username" placeholder="aranyan098@gmail.com" /></Field>
             <Field label="Password"><TextInput name="password" type="password" required autoComplete="current-password" placeholder="••••••••••••" /></Field>

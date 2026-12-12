@@ -41,7 +41,7 @@ no source-code edits or redeploys needed to change content, colours, typography,
 |---|---|
 | Client | React 19, TypeScript (strict), Vite, Tailwind CSS v4, React Router, Framer Motion, Recharts, Lucide |
 | Server | Node 20+, Express 4, TypeScript, Mongoose / MongoDB |
-| Auth | JWT in a secure **HttpOnly** cookie, bcrypt password hashing (bcryptjs), login rate limiting, **no public registration** — the admin is created only by the seed script from env vars |
+| Auth | JWT in a secure **HttpOnly** cookie, bcrypt password hashing (bcryptjs), login rate limiting, **no public registration** — first-run setup at `/control-center` creates the single admin (email must match `ADMIN_EMAIL` when set); content auto-seeds on first request, no manual seed needed |
 | Safety | Helmet, CORS allow-list, Zod validation, rate limits, honeypot on the contact form, upload type/size limits |
 
 ## Project structure
@@ -92,18 +92,15 @@ cp server/.env.example server/.env
 # 2) Start MongoDB (skip if using Atlas / an existing mongod)
 docker compose up -d mongo
 
-# 3) Seed Aranyan's data + create the admin account
-npm run seed
-#    Re-seed everything from scratch:  npm run seed -- --force
-
-# 4) Run client + server together
+# 3) Run client + server together (content auto-seeds on first request;
+#    optional manual seed/reset: npm run seed, or npm run seed -- --force)
 npm run dev
 #    Public site:  http://localhost:5173
 #    Admin CMS:    http://localhost:5173/control-center
 #    API health:   http://localhost:4000/api/health
 ```
 
-Log in at `/control-center` with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `server/.env`.
+Open `/control-center`: on first run it shows **Set up your admin portal** — create your password there (Admin ID prefilled from `ADMIN_EMAIL`). Afterwards it is the normal sign-in. No seed step is required; `npm run seed` remains available as an optional reset/recovery tool.
 
 > If the API is unreachable, the public site still renders Aranyan's real bundled data
 > (so a static preview never looks broken) — but the contact form and CMS require the API + MongoDB.
@@ -218,22 +215,17 @@ MongoDB (max 4 MB each), so they survive serverless deploys.
    | `MONGODB_URI` | Your Atlas `mongodb+srv://…` string |
    | `JWT_SECRET` | Long random value (`openssl rand -hex 32`) |
    | `ADMIN_EMAIL` | `aranyan098@gmail.com` (your Admin ID) |
-   | `ADMIN_PASSWORD` | Strong password, min 10 chars (used by the seed; stored bcrypt-hashed) |
+   | `ADMIN_PASSWORD` | Optional — only used by the manual seed script; first-run setup lets you choose the password in the portal |
    | `CLIENT_ORIGIN` | `https://<your-project>.vercel.app` |
    | `NODE_ENV` | `production` |
 
    Do **not** set `VITE_API_URL` (the API is same-origin) or `SERVE_CLIENT`.
-5. **Deploy**, then **seed production once** from your own machine (the seed creates
-   your admin account and portfolio data in Atlas; there is no public registration):
-
-   ```bash
-   npm install
-   MONGODB_URI="<Atlas URI>" ADMIN_EMAIL="aranyan098@gmail.com" ADMIN_PASSWORD="<your password>" npm run seed
-   ```
-
-   (Windows PowerShell: set each with `$env:MONGODB_URI="…"` etc., then `npm run seed`.)
-   Re-running the seed keeps existing content; `npm run seed -- --force` replaces it.
-   If you change `ADMIN_PASSWORD` later, re-run the seed to update the admin password.
+5. **Deploy**, then open `/control-center` and complete the one-time
+   **Set up your admin portal** form to create your admin password. Portfolio
+   content auto-seeds into Atlas on first request — no manual seed is needed.
+   (Optional recovery: `npm run seed` with `MONGODB_URI`/`ADMIN_EMAIL`/
+   `ADMIN_PASSWORD` env vars creates/updates the admin from your machine;
+   `npm run seed -- --force` also replaces content.)
 6. **Verify:** open `https://<your-project>.vercel.app`, send a contact-form message,
    then open `/control-center`, log in with your Admin ID + password, and check the
    message is in the inbox. Edit something in the CMS, Save draft → Publish, and
@@ -251,7 +243,7 @@ for typical portfolio traffic.
    access (`0.0.0.0/0` for Render free tier, or Render's IPs). Copy the `mongodb+srv://…` URI.
 2. **API — Render:** *New → Blueprint* and pick this repo (`render.yaml` is included), or create
    a Web Service manually:
-   - Build: `npm ci && npm run build -w server`
+   - Build: `npm ci --include=dev && npm run build` (devDependencies are needed for the TypeScript build)
    - Start: `npm run start -w server`
    - Env: `NODE_ENV=production`, `MONGODB_URI=<Atlas URI>`, `JWT_SECRET=<long random>`,
      `CLIENT_ORIGIN=https://<your-client-domain>`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
@@ -265,7 +257,7 @@ for typical portfolio traffic.
    (`client/vercel.json` handles SPA routing.) **Netlify:** base directory `client`,
    build `npm run build`, publish `dist`, same `VITE_API_URL` env
    (`client/public/_redirects` handles SPA routing).
-5. Visit `https://<your-client-domain>/control-center` and log in.
+5. Visit `https://<your-client-domain>/control-center`, complete first-run setup, and you are signed in.
 
 > **Uploads note:** uploaded images/PDFs (≤ 4 MB) are stored in MongoDB and served
 > from `/api/uploads/:id`, so they are durable on Vercel, Render and Docker alike.
@@ -295,7 +287,7 @@ docker compose exec server node server/dist/seed.js   # seed data + create the a
 
 ## Security notes
 
-- No public admin registration; the only admin is created by `npm run seed` from env vars.
+- No public admin registration; the single admin is created by the one-time first-run setup at `/control-center` (email must match `ADMIN_EMAIL` when set), or optionally by `npm run seed`.
 - Passwords are bcrypt-hashed; sessions are JWTs in HttpOnly cookies with expiry + logout.
 - Login is rate-limited (10 / 15 min), contact submissions are rate-limited (10 / hour / IP)
   and honeypot-protected. All payloads are Zod-validated; uploads are type- and size-limited
